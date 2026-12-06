@@ -1,7 +1,6 @@
 # Camping Trail Camera (Group 2)
 
 An animal-detecting trail camera on a Raspberry Pi 5. Two PIR sensors raise Far/Close motion alerts and switch on YOLO detection when something approaches (FAR then NEAR). It also has SpeciesNet refinement, a buzzer and light deterrent, and a PWA with live alerts and phone push notifications.
-How it all works, with diagrams: `TrailCam_How_It_Works.md` (kept next to the project context file).
 
 ## Layout
 ```
@@ -23,12 +22,6 @@ docs/          iphone-setup.md, speciesnet.md
 | Buzzer (via NPN transistor, 1 kΩ base) | 22 | 15 |
 | Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
 
-## Use it
-Open **https://group2.local:8443** (the app runs as the `trailcam` systemd service and starts at boot).
-- **Live**: the camera stream with the **AI badge** ("🧠 AI detecting" / "waiting for FAR → NEAR" / night / "⏸ Tracking stopped") and live **FAR/NEAR PIR lights**; status (lux, day/night, AI frames, fps, CPU temperature, disk, PIRs); **Stop / Enable tracking**, test alert, test buzzer + light, and force day/night.
-- **Detections**: a gallery with the snapshot, label (species, Far motion, Close motion, Motion (unidentified)), confidence, time and PIR zone. Tap a detection to play its 10 s clip (3 s pre-roll). **Delete all** removes every detection.
-- **Settings**: notifications, buzzer/light, duration, quiet hours, **motion alerts** (far, close, buzzer on close, night), **run detection** (approach / any / always), confidence, cooldown, night lux, SpeciesNet, alert species, retention, **max video storage** (default 1024 MB, oldest clips deleted first), Delete all clips, and Delete all detections.
-- iPhone install and notifications: see [docs/iphone-setup.md](docs/iphone-setup.md).
 
 ## Service
 ```
