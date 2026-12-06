@@ -157,3 +157,50 @@ def test_rotate_setting_restarts_camera(monkeypatch):
                 break
             time.sleep(0.02)
         assert calls == [1]
+
+
+def test_tracking_runs_and_pauses_speciesnet():
+    from backend.app import main
+
+    calls = []
+
+    class Stub:
+        def process_pending(self): calls.append("run")
+        def pause(self): calls.append("pause")
+        def status(self): return {"available": True, "pending": 0}
+
+    with client() as c:
+        old, main.S.classifier = main.S.classifier, Stub()
+        try:
+            c.post("/api/tracking", json={"enabled": False})
+            c.post("/api/tracking", json={"enabled": True})
+            assert calls == ["run", "pause"]
+            assert c.get("/api/status").json()["speciesnet"]["available"] is True
+        finally:
+            main.S.classifier = old
+            c.post("/api/tracking", json={"enabled": True})
+
+
+def test_species_status_in_event_json_and_db_migration():
+    import sqlite3
+    from backend.app import config, db
+
+    with sqlite3.connect(config.DB_PATH) as conn:        # an old database without the column
+        conn.execute("DROP TABLE events")
+        conn.execute("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, "
+                     "label TEXT NOT NULL, conf REAL, source TEXT NOT NULL, zone TEXT, direction TEXT, "
+                     "snapshot TEXT, clip TEXT, refined_label TEXT, refined_conf REAL, "
+                     "alerted INTEGER NOT NULL DEFAULT 0)")
+    db.init()
+    eid = db.add_event(label="Dog", source="camera", snapshot="x.jpg", species_status="pending")
+    with client() as c:
+        assert c.get(f"/api/events/{eid}").json()["species_status"] == "pending"
+    assert db.pending_species() == [eid] and db.count_species("pending") == 1
+
+
+def test_website_version_and_no_stale_cache():
+    with client() as c:
+        v1 = c.get("/api/status").json()["app_version"]
+        assert c.get("/app.js").headers["cache-control"] == "no-cache"
+        assert c.get("/").headers["cache-control"] == "no-cache"
+        assert c.get("/api/status").json()["app_version"] == v1      # stable while nothing changes

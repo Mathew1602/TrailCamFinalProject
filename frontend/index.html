@@ -38,6 +38,11 @@
         <button id="btn-tracking-stop" class="btn danger big">⏸ Stop tracking</button>
         <button id="btn-tracking-start" class="btn primary big hidden">▶ Enable tracking</button>
       </div>
+      <div id="sn-panel" class="sn-panel hidden">
+        <div id="sn-text"></div>
+        <div id="sn-bar" class="sn-bar hidden"><span></span></div>
+        <button id="btn-sn-run" class="btn primary hidden">⏸ Stop tracking &amp; run SpeciesNet</button>
+      </div>
       <div class="row">
         <button id="btn-test-alert" class="btn danger">Test alert</button>
         <button id="btn-test-deterrent" class="btn">Test buzzer + light</button>
@@ -121,7 +126,7 @@
           <label>Cooldown per species (seconds) <input type="number" name="cooldown_s" min="0" max="3600"></label>
           <label>Night below (lux) <input type="number" name="night_lux" min="0" max="200" step="0.5"></label>
           <label class="check"><input type="checkbox" name="camera_rotate_180"> Rotate camera 180° (mounted upside down)</label>
-          <label class="check"><input type="checkbox" name="speciesnet_enabled"> Refine species with SpeciesNet (slower, runs in the background)</label>
+          <label class="check"><input type="checkbox" name="speciesnet_enabled"> Identify species with SpeciesNet (runs while tracking is stopped, about 30 s a photo)</label>
         </fieldset>
 
         <fieldset>

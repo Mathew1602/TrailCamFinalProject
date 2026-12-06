@@ -87,6 +87,18 @@ select, input[type=number], input[type=time], input[type=search] { font: inherit
   font-weight: 500; }
 .tags { display: flex; gap: 4px; align-items: flex-start; }
 .tag.hot { background: #5a2723; color: #ffc9c4; }
+.tag.sn { background: #2a3550; color: #c9d8ff; margin-right: 4px; }
+.tag.sn.run { animation: snblink 1.2s ease-in-out infinite; }
+@keyframes snblink { 50% { opacity: .45; } }
+.sn-panel { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.sn-panel.wait { border-color: #c9a227; background: #3a321555; }
+.sn-panel.run { border-color: #5b7fd6; background: #1f2a4555; }
+.sn-bar { height: 6px; border-radius: 3px; background: #ffffff18; overflow: hidden; position: relative; }
+.sn-bar span { position: absolute; inset: 0 auto 0 0; width: 35%; background: #5b7fd6; border-radius: 3px;
+  animation: snslide 1.6s ease-in-out infinite; }
+@keyframes snslide { from { left: -35%; } to { left: 100%; } }
+#btn-sn-run { align-self: flex-start; }
 
 /* settings */
 fieldset { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);

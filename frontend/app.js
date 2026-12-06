@@ -38,8 +38,13 @@ function describe(ev) {
   if (ev.zone) parts.push(`zone ${ev.zone}`);
   if (ev.direction) parts.push(ev.direction);
   if (ev.refined_label && ev.refined_label !== ev.label) parts.push(`YOLO: ${ev.label}`);
+  if (ev.species_status === "pending") parts.push("SpeciesNet waiting (stop tracking to run it)");
+  if (ev.species_status === "running") parts.push("SpeciesNet checking…");
   return parts.join(" · ");
 }
+
+const SN_TAGS = { pending: '<span class="tag sn">SpeciesNet waiting</span>',
+  running: '<span class="tag sn run">SpeciesNet checking…</span>' };
 
 // ---------- routing ----------
 function currentTab() {
@@ -107,6 +112,15 @@ $("#stream").addEventListener("error", () => {
   setTimeout(() => { if (!$("#view-live").classList.contains("hidden")) { $("#stream").removeAttribute("src"); setStream(true); } }, 2000);
 });
 
+// The Pi got a new version of the website: reload so the page isn't running old code.
+// Waits while the Settings tab is open, so unsaved changes aren't lost.
+let appVersion = null;
+function checkAppVersion(v) {
+  if (!v) return;
+  if (appVersion === null) appVersion = v;
+  else if (v !== appVersion && currentTab() !== settings) location.reload();
+}
+
 async function refreshStatus() {
   try {
     const s = await api("/api/status");
@@ -123,6 +137,8 @@ async function refreshStatus() {
     if (s.mock) items.unshift(["", "MOCK"]);
     $("#statusbar").innerHTML = items.map(([k, v]) => `<span><b>${k}</b>${esc(v)}</span>`).join("");
     setMl(s);
+    renderSn(s.speciesnet);
+    checkAppVersion(s.app_version);
     const lim = state.settings && state.settings.clips_max_mb;
     $("#clips-usage").textContent = `Video clips: ${s.clips_mb} MB${lim ? ` of ${lim} MB` : ""} (${s.clips_count} clips)`;
     if (s.pir) setPir(s.pir);
@@ -133,8 +149,52 @@ async function refreshStatus() {
   } catch { /* offline */ }
 }
 
+// ---------- SpeciesNet panel: runs only while tracking is stopped ----------
+const sn = { s: null, at: 0 };
+
+function renderSn(s) {
+  if (!s) return;
+  sn.s = s; sn.at = Date.now();
+  const panel = $("#sn-panel");
+  const show = s.available && s.enabled;
+  panel.classList.toggle("hidden", !show);
+  if (!show) return;
+  const n = s.pending || 0;
+  const photos = (k) => `${k} photo${k === 1 ? "" : "s"}`;
+  let text, cls = "";
+  if (s.processing && s.current) {
+    const secs = s.current.secs + Math.round((Date.now() - sn.at) / 1000);
+    const more = Math.max(0, n - 1);
+    text = `🔬 SpeciesNet processing: ${esc(s.current.label)} (#${s.current.id}) · ${secs}s` +
+      (more ? ` · ${photos(more)} more waiting` : "") +
+      (s.tracking ? " · pausing after this photo" : "");
+    cls = "run";
+  } else if (n && s.tracking) {
+    text = `🦊 SpeciesNet: ${photos(n)} waiting. Stop tracking to identify the species (about 30 s each).`;
+    cls = "wait";
+  } else if (n) {
+    text = `🔬 SpeciesNet starting: ${photos(n)} to check…`;
+    cls = "run";
+  } else {
+    text = "✓ SpeciesNet: all photos checked";
+  }
+  $("#sn-text").innerHTML = text;
+  panel.className = `sn-panel ${cls}`;
+  $("#sn-bar").classList.toggle("hidden", cls !== "run");
+  $("#btn-sn-run").classList.toggle("hidden", !(n && s.tracking && !s.processing));
+}
+setInterval(() => { if (sn.s && sn.s.processing) renderSn(sn.s); }, 1000);
+$("#btn-sn-run").onclick = () => setTracking(false);
+
 async function setTracking(enabled) {
-  if (!enabled && !confirm("Stop tracking? No detection, motion alerts or buzzer until you enable it again.")) return;
+  const waiting = (sn.s && sn.s.enabled && sn.s.pending) || 0;
+  const stopMsg = "Stop tracking? No detection, motion alerts or buzzer until you enable it again." +
+    (waiting ? `
+
+SpeciesNet will identify ${waiting} waiting photo${waiting === 1 ? "" : "s"} (about 30 s each).` : "");
+  if (!enabled && !confirm(stopMsg)) return;
+  if (enabled && sn.s && sn.s.processing &&
+      !confirm("SpeciesNet is still checking photos. Enable tracking? SpeciesNet pauses; the current photo finishes first.")) return;
   try {
     const r = await api("/api/tracking", { method: "POST", body: { enabled } });
     toast(r.enabled ? "Tracking enabled" : "Tracking stopped");
@@ -169,7 +229,7 @@ function card(ev, isNew = false) {
       ${ev.clip_url ? '<span class="play">▶ clip</span>' : ""}</div>
     <div class="info">
       <div class="label"><span>${esc(ev.display_label)}</span>
-        <span class="tags">${ev.zone ? `<span class="tag">${esc(ev.zone)}</span>` : ""}${ev.alerted ? '<span class="tag hot">alert</span>' : `<span class="tag">${esc(ev.source)}</span>`}</span></div>
+        <span class="tags">${SN_TAGS[ev.species_status] || ""}${ev.zone ? `<span class="tag">${esc(ev.zone)}</span>` : ""}${ev.alerted ? '<span class="tag hot">alert</span>' : `<span class="tag">${esc(ev.source)}</span>`}</span></div>
       <div class="meta">${esc(describe(ev))}</div>
     </div>`;
   el.onclick = () => { location.hash = `#/event/${ev.id}`; };
@@ -456,6 +516,7 @@ function connectLive() {
     else toast(`Detected: ${ev.display_label}`);
   });
   es.addEventListener("ml", (m) => setMl(JSON.parse(m.data)));
+  es.addEventListener("speciesnet", (m) => renderSn(JSON.parse(m.data)));
   es.addEventListener("pir", (m) => { const p = JSON.parse(m.data).pir; if (p) setPir(p); });
   es.addEventListener("update", (m) => {     // e.g. SpeciesNet refined a label
     const ev = JSON.parse(m.data).event;

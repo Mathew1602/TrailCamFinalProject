@@ -84,6 +84,8 @@ def _register_notifiers():
         S.classifier = classifier.Classifier(on_refined=push.on_refined)
         S.events.add_notifier(S.classifier.submit)
         S.classifier.start()
+        if not S.events.tracking:            # tracking already stopped: check waiting photos
+            S.classifier.process_pending()
 
 
 @asynccontextmanager
@@ -123,6 +125,12 @@ def event_json(ev: dict) -> dict:
     ev["clip_url"] = f"/media/clips/{ev['clip']}" if ev.get("clip") else None
     ev["display_label"] = ev.get("refined_label") or ev["label"]
     return ev
+
+
+def frontend_version() -> str:
+    """Changes whenever a website file changes, so open pages know to reload."""
+    stats = [f.stat() for f in sorted(config.FRONTEND.glob("*.*"))]
+    return format(hash(tuple((s.st_mtime_ns, s.st_size) for s in stats)) & 0xFFFFFFFF, "08x")
 
 
 def cpu_temp():
@@ -283,6 +291,7 @@ def status():
         "clips_mb": round(retention.clips_usage()[0] / 1048576, 1),
         "clips_count": retention.clips_usage()[1],
         "clients": bus.subscriber_count(),
+        "app_version": frontend_version(),
         "speciesnet": S.classifier.status() if S.classifier else {"available": False},
         **S.events.status(),
     }
@@ -305,11 +314,17 @@ def get_tracking():
 
 @app.post("/api/tracking")
 def set_tracking(body: dict = Body(...)):
-    """Stop or enable tracking: {"enabled": false} pauses detection, motion alerts and events."""
+    """Stop or enable tracking: {"enabled": false} pauses detection, motion alerts and events,
+    and lets SpeciesNet check the photos that are waiting."""
     enabled = body.get("enabled")
     if not isinstance(enabled, bool):
         raise HTTPException(422, "enabled must be true or false")
     S.events.set_tracking(enabled)
+    if S.classifier:                         # SpeciesNet only runs while tracking is stopped
+        if enabled:
+            S.classifier.pause()
+        else:
+            S.classifier.process_pending()
     return {"enabled": S.events.tracking}
 
 
@@ -398,4 +413,13 @@ async def value_error(_request, exc):
 config.ensure_dirs()
 app.mount("/media/snapshots", StaticFiles(directory=config.SNAPSHOTS), name="snapshots")
 app.mount("/media/clips", StaticFiles(directory=config.CLIPS), name="clips")
-app.mount("/", StaticFiles(directory=config.FRONTEND, html=True), name="frontend")
+class FrontendFiles(StaticFiles):
+    """Website files: the browser must check with the Pi each time (no stale app.js after an update)."""
+
+    async def get_response(self, path, scope):
+        res = await super().get_response(path, scope)
+        res.headers["Cache-Control"] = "no-cache"
+        return res
+
+
+app.mount("/", FrontendFiles(directory=config.FRONTEND, html=True), name="frontend")

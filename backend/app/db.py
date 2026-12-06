@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS events (
     clip          TEXT,                      -- file name in data/clips
     refined_label TEXT,                      -- SpeciesNet result
     refined_conf  REAL,
-    alerted       INTEGER NOT NULL DEFAULT 0 -- deterrent / push fired
+    alerted       INTEGER NOT NULL DEFAULT 0, -- deterrent / push fired
+    species_status TEXT                      -- SpeciesNet: pending / running / done / error
 );
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -34,7 +35,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 """
 
 EVENT_FIELDS = ("ts", "label", "conf", "source", "zone", "direction", "snapshot", "clip",
-                "refined_label", "refined_conf", "alerted")
+                "refined_label", "refined_conf", "alerted", "species_status")
 
 
 @contextmanager
@@ -53,6 +54,9 @@ def init():
     with connect() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(events)")}
+        if "species_status" not in cols:          # databases made before SpeciesNet status
+            c.execute("ALTER TABLE events ADD COLUMN species_status TEXT")
 
 
 # ---------- events ----------
@@ -130,6 +134,19 @@ def events_before(ts: float) -> list[dict]:
 def oldest_events(n=20) -> list[dict]:
     with connect() as c:
         return [dict(r) for r in c.execute("SELECT * FROM events ORDER BY ts LIMIT ?", (n,))]
+
+
+def pending_species() -> list[int]:
+    """Events waiting for SpeciesNet, oldest first ('running' = cut off by a restart)."""
+    with connect() as c:
+        return [r[0] for r in c.execute(
+            "SELECT id FROM events WHERE species_status IN ('pending', 'running') ORDER BY ts, id")]
+
+
+def count_species(*statuses: str) -> int:
+    with connect() as c:
+        return c.execute(f"SELECT COUNT(*) FROM events WHERE species_status IN ({', '.join('?' * len(statuses))})",
+                         statuses).fetchone()[0]
 
 
 # ---------- push subscriptions ----------
