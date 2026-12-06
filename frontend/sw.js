@@ -1,5 +1,5 @@
 /* Service worker: app-shell cache, Web Push notifications, open the event on tap. */
-const CACHE = "trailcam-v3";
+const CACHE = "trailcam-v4";
 const SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/manifest.webmanifest",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 

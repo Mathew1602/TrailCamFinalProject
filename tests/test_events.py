@@ -384,3 +384,62 @@ def test_live_pir_and_ml_messages():
         assert mls[0]["armed_reason"] == "approach FAR -> NEAR" and mls[0]["ml_frames"] == 0
     finally:
         bus.unsubscribe(q)
+
+
+# ---------- clip storage cap ----------
+import os  # noqa: E402
+
+
+def make_clip(name, mb, age_s):
+    path = config.CLIPS / name
+    path.write_bytes(b"\0" * int(mb * 1024 * 1024))
+    t = time.time() - age_s
+    os.utime(path, (t, t))
+    return path
+
+
+def test_clip_limit_deletes_oldest_first_and_keeps_events():
+    config.save_settings({"clips_max_mb": 2})
+    ids = []
+    for i, age in enumerate((300, 200, 100)):           # c0 oldest
+        make_clip(f"c{i}.mp4", 1, age)
+        (config.SNAPSHOTS / f"s{i}.jpg").write_bytes(b"x")
+        ids.append(db.add_event(label="Dog", source="camera", clip=f"c{i}.mp4", snapshot=f"s{i}.jpg"))
+    q = bus.subscribe()
+    try:
+        assert retention.enforce_clip_limit() == 1
+        assert not (config.CLIPS / "c0.mp4").exists()
+        assert (config.CLIPS / "c1.mp4").exists() and (config.CLIPS / "c2.mp4").exists()
+        ev = db.get_event(ids[0])
+        assert ev is not None and ev["clip"] is None and ev["snapshot"] == "s0.jpg"
+        assert (config.SNAPSHOTS / "s0.jpg").exists()
+        assert q.get(timeout=1)["type"] == "update"
+    finally:
+        bus.unsubscribe(q)
+
+
+def test_clip_limit_skips_recording_clip():
+    config.save_settings({"clips_max_mb": 1})
+    make_clip("old.mp4", 1, 300)
+    make_clip("recording.mp4", 1, 1)                   # written just now
+    retention.enforce_clip_limit()
+    assert not (config.CLIPS / "old.mp4").exists()
+    assert (config.CLIPS / "recording.mp4").exists()   # never deleted while recording
+
+
+def test_clip_usage_and_run_once_enforces():
+    config.save_settings({"clips_max_mb": 1})
+    make_clip("a.mp4", 1, 300)
+    make_clip("b.mp4", 1, 200)
+    assert retention.clips_usage() == (2 * 1024 * 1024, 2)
+    retention.run_once()
+    assert retention.clips_usage()[1] == 1
+
+
+def test_delete_all_clips_keeps_events():
+    make_clip("a.mp4", 0.1, 300)
+    make_clip("rec.mp4", 0.1, 1)
+    eid = db.add_event(label="Fox", source="camera", clip="a.mp4", snapshot="s.jpg")
+    r = retention.delete_all_clips()
+    assert r["deleted"] == 1 and r["skipped"] == 1
+    assert db.get_event(eid)["clip"] is None and db.get_event(eid)["snapshot"] == "s.jpg"

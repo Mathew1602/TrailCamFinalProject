@@ -118,6 +118,8 @@ async function refreshStatus() {
     if (s.mock) items.unshift(["", "MOCK"]);
     $("#statusbar").innerHTML = items.map(([k, v]) => `<span><b>${k}</b>${esc(v)}</span>`).join("");
     setMl(s);
+    const lim = state.settings && state.settings.clips_max_mb;
+    $("#clips-usage").textContent = `Video clips: ${s.clips_mb} MB${lim ? ` of ${lim} MB` : ""} (${s.clips_count} clips)`;
     if (s.pir) setPir(s.pir);
     $("#rec-badge").classList.toggle("hidden", !s.recording);
     $("#dets").textContent = s.detections.length
@@ -185,6 +187,17 @@ function updateGalleryFooter() {
 
 $("#btn-more").onclick = () => loadGallery(false);
 $("#filter").onchange = (e) => { state.filter = e.target.value; loadGallery(true); };
+
+document.querySelectorAll(".btn-delete-clips").forEach((btn) => {
+  btn.onclick = async () => {
+    if (!confirm("Delete ALL video clips? Detections and their photos are kept.")) return;
+    try {
+      const r = await api("/api/clips", { method: "DELETE" });
+      toast(`Deleted ${r.deleted} clips (${r.freed_mb} MB)` + (r.skipped ? `, ${r.skipped} still recording` : ""), 4000);
+      refreshStatus();
+    } catch (e) { toast(e.message); }
+  };
+});
 
 // ---------- event viewer ----------
 async function openEvent(id) {
@@ -383,6 +396,7 @@ function connectLive() {
     const old = document.querySelector(`.card[data-id="${ev.id}"]`);
     if (old) old.replaceWith(card(ev));
   });
+  es.addEventListener("clips_cleared", () => { if (state.galleryLoaded) loadGallery(true); });
   es.addEventListener("deleted", (m) => {
     const id = JSON.parse(m.data).id;
     const old = document.querySelector(`.card[data-id="${id}"]`);

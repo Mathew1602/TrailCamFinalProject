@@ -94,6 +94,7 @@ DEFAULT_SETTINGS = {
     "quiet_end": "07:00",
     "retention_days": 7,
     "disk_max_percent": 80,
+    "clips_max_mb": 1024,        # video clips use at most this much; the oldest clips are deleted first
     "night_lux": 5.0,
     "push_enabled": True,
     "ml_trigger": "approach",    # when YOLO runs: approach (FAR then NEAR) / any (any PIR) / always

@@ -129,9 +129,9 @@ dialog::backdrop { background: #000c; }
 .motion-banner.close { background: #f07b3c; }
 .motion-banner img { width: 96px; aspect-ratio: 640 / 352; object-fit: cover; border-radius: 8px; }
 @keyframes slide { from { transform: translate(-50%, -20px); opacity: 0; } }
-.sound-hint { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+.sound-hint { position: fixed; bottom: calc(62px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   background: #3d3420; color: var(--warn); padding: 5px 12px; border-radius: 99px; font-size: 13px; z-index: 7; }
-.toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+.toast { position: fixed; bottom: calc(100px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   background: #222e27; border: 1px solid var(--line); padding: 8px 16px; border-radius: 10px; z-index: 60; }
 
 @media (max-width: 520px) {

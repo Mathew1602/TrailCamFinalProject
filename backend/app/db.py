@@ -141,6 +141,14 @@ def delete_subscription(endpoint: str):
         c.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (endpoint,))
 
 
+def clear_clip(name: str) -> list[int]:
+    """The clip file was deleted: unset it on every event that used it. Returns their ids."""
+    with connect() as c:
+        ids = [r[0] for r in c.execute("SELECT id FROM events WHERE clip = ?", (name,))]
+        c.execute("UPDATE events SET clip = NULL WHERE clip = ?", (name,))
+        return ids
+
+
 # ---------- files ----------
 def file_in_use(column: str, name: str) -> bool:
     """True if any event still points at this snapshot/clip file."""

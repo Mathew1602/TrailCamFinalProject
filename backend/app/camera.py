@@ -55,6 +55,7 @@ class Camera:
         self._clip_lock = threading.Lock()
         self._clip_path = None      # mp4 currently being recorded
         self._clip_until = 0.0
+        self.on_clip_done = None    # fn(path) called after each clip is saved
         self._want_main = False     # set by capture_main(): grab one full-res frame
         self._main = None
 
@@ -195,7 +196,9 @@ class Camera:
             except Exception as exc:  # noqa: BLE001
                 log.error("Closing clip failed: %s", exc)
             log.info("Clip saved %s", self._clip_path.name)
-            self._clip_path = None
+            path, self._clip_path = self._clip_path, None
+        if self.on_clip_done:
+            threading.Thread(target=self.on_clip_done, args=(path,), name="clip-done", daemon=True).start()
 
     @property
     def recording(self):

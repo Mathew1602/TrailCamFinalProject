@@ -54,6 +54,7 @@
           <select id="filter"><option value="">All detections</option></select>
         </label>
         <span id="count" class="muted"></span>
+        <button type="button" class="btn small danger btn-delete-clips">Delete all clips</button>
       </div>
       <div id="gallery" class="gallery"></div>
       <p id="empty" class="muted center hidden">No detections yet.</p>
@@ -124,6 +125,10 @@
           <legend>Storage</legend>
           <label>Keep detections (days) <input type="number" name="retention_days" min="0" max="365"></label>
           <label>Delete oldest above disk use (%) <input type="number" name="disk_max_percent" min="10" max="99"></label>
+          <label>Max video storage (MB) <input type="number" name="clips_max_mb" min="100" max="20000" step="100"></label>
+          <p id="clips-usage" class="muted small">Video clips: …</p>
+          <p class="muted small">When clips go over the limit, the oldest clips are deleted first. Their photos stay in the gallery.</p>
+          <div class="row"><button type="button" class="btn danger btn-delete-clips">Delete all clips</button></div>
         </fieldset>
 
         <div class="row sticky-save">

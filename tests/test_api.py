@@ -109,3 +109,13 @@ def test_motion_settings_and_status_fields():
         st = c.get("/api/status").json()
         for key in ("ml_active", "ml_mode", "armed_reason", "ml_since", "ml_frames", "night"):
             assert key in st
+
+
+def test_clip_settings_status_and_delete_all():
+    with client() as c:
+        assert c.put("/api/settings", json={"clips_max_mb": 50}).status_code == 422
+        assert c.put("/api/settings", json={"clips_max_mb": 1024}).json()["settings"]["clips_max_mb"] == 1024
+        st = c.get("/api/status").json()
+        assert "clips_mb" in st and "clips_count" in st
+        r = c.delete("/api/clips").json()
+        assert set(r) == {"deleted", "freed_mb", "skipped"}

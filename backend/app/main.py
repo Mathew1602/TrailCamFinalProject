@@ -82,6 +82,7 @@ async def lifespan(app: FastAPI):
     S.stopping = False
     S.started = time.time()
     await asyncio.to_thread(_start_hardware)
+    S.camera.on_clip_done = lambda _path: retention.enforce_clip_limit()
     S.events = EventManager(S.camera, S.detector, S.pirs)
     _register_notifiers()
     S.events.start()
@@ -134,6 +135,8 @@ def _coerce(key, value):
             raise ValueError("confidence must be between 0.05 and 1")
         if key == "disk_max_percent" and not 10 <= number <= 99:
             raise ValueError("disk_max_percent must be between 10 and 99")
+        if key == "clips_max_mb" and not 100 <= number <= 20000:
+            raise ValueError("clips_max_mb must be between 100 and 20000")
         return int(number) if isinstance(default, int) else number
     if isinstance(default, list):
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
@@ -205,6 +208,12 @@ def delete_event(event_id: int):
     return {"deleted": event_id}
 
 
+@app.delete("/api/clips")
+def delete_all_clips():
+    """Delete every video clip; detections and their photos stay."""
+    return retention.delete_all_clips()
+
+
 @app.post("/api/events/test")
 def test_event(body: dict = Body(default={})):
     """Create a fake detection (demo / testing). Body: {"label": "Bear"}"""
@@ -250,6 +259,8 @@ def status():
         "disk_percent": round(disk.used / disk.total * 100, 1),
         "disk_free_gb": round(disk.free / 1e9, 1),
         "events_total": db.count_events(),
+        "clips_mb": round(retention.clips_usage()[0] / 1048576, 1),
+        "clips_count": retention.clips_usage()[1],
         "clients": bus.subscriber_count(),
         "speciesnet": S.classifier.status() if S.classifier else {"available": False},
         **S.events.status(),
