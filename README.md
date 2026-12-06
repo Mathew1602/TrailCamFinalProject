@@ -19,19 +19,3 @@ docs/          iPhone setup, notes
 | Buzzer (via NPN transistor, 1 kΩ base) | 22 | 15 |
 | Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
 
-## Repo
-GitHub: https://github.com/Mathew1602/TrailCamFinalProject (`origin` on both the PC and the Pi).
-Push to both from the PC: `git push origin main` then `git push pi main`. Or update the Pi from GitHub with `git pull` on the Pi.
-
-## Deploy
-`~/Documents/FinalProject` on the Pi is a clone of this same repo. Its config has `receive.denyCurrentBranch=updateInstead`, so a push updates the Pi's files directly.
-```
-git push pi main
-```
-Don't edit tracked files on the Pi: a push is refused if the Pi has uncommitted changes.
-The Python venv lives at `~/Documents/FinalProject/.venv`. Run things on the Pi with:
-```
-cd ~/Documents/FinalProject && source .venv/bin/activate
-python scripts/hw_test.py
-```
-First-time Pi setup: `deploy/pi_bootstrap.sh` (run once from the PC, see the comments inside).
