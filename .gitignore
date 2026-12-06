@@ -1,0 +1,18 @@
+# Local reference docs (kept in the folder, never committed)
+TrailCam_Project_Context.md
+buzzer-transistor-wiring.html
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime data, models, secrets
+data/
+models/
+*.pt
+*_ncnn_model/
+certs/
+*.pem
+*.key
+settings.json
