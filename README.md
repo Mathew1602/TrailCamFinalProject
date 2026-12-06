@@ -7,7 +7,7 @@ An animal-detecting trail camera on a Raspberry Pi 5. YOLO detection, PIR sensor
 backend/app/   FastAPI app and hardware modules
 frontend/      PWA (HTML/JS/CSS, service worker, manifest)
 deploy/        Pi setup scripts and the systemd unit
-scripts/       hardware tests (pir_test.py, hw_test.py)
+scripts/       hw_test.py, sensorTest.py (PIRs), export_model.py (YOLO -> NCNN)
 docs/          iPhone setup, notes
 ```
 
