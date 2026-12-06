@@ -23,8 +23,10 @@ class PirPair:
         self.sensors = {"FAR": MotionSensor(config.PIN_PIR_FAR), "NEAR": MotionSensor(config.PIN_PIR_NEAR)}
         self.last = {"FAR": 0.0, "NEAR": 0.0}
         self.counts = {"FAR": 0, "NEAR": 0}
+        self.on_clear = None     # on_clear(name) when a sensor stops seeing motion
         for name, sensor in self.sensors.items():
             sensor.when_motion = lambda n=name: self._motion(n)
+            sensor.when_no_motion = lambda n=name: self._clear(n)
 
     def _motion(self, name):
         now = time.monotonic()
@@ -38,6 +40,10 @@ class PirPair:
         log.info("PIR %s (zone %s, direction %s)", name, zone, direction)
         if self.on_motion:
             self.on_motion(zone, direction, name)
+
+    def _clear(self, name):
+        if self.on_clear:
+            self.on_clear(name)
 
     def zone(self):
         far = self.sensors["FAR"].motion_detected

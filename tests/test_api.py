@@ -77,6 +77,8 @@ def test_live_sse_gets_event():
         try:
             ev = c.post("/api/events/test", json={"label": "Fox"}).json()
             msg = q.get(timeout=2)
+            while msg["type"] != "event":           # ml/pir state messages may come first
+                msg = q.get(timeout=2)
             assert msg["type"] == "event" and msg["event"]["id"] == ev["id"] and msg["alert"] is True
             json.dumps(msg)
         finally:
@@ -97,3 +99,13 @@ def test_ml_trigger_setting_validation():
         assert c.put("/api/settings", json={"ml_trigger": "sometimes"}).status_code == 422
         s = c.get("/api/status").json()
         assert s["ml_mode"] == "always"          # mock mode has no PIRs -> never blind
+
+
+def test_motion_settings_and_status_fields():
+    with client() as c:
+        s = c.put("/api/settings", json={"motion_alert_far": False, "motion_deterrent_close": True}).json()["settings"]
+        assert s["motion_alert_far"] is False and s["motion_deterrent_close"] is True
+        assert c.put("/api/settings", json={"motion_alert_close": "no"}).status_code == 422
+        st = c.get("/api/status").json()
+        for key in ("ml_active", "ml_mode", "armed_reason", "ml_since", "ml_frames", "night"):
+            assert key in st

@@ -124,10 +124,10 @@ def test_quiet_hours_mutes_deterrent():
     assert ev["alerted"] == 1 and m.deterrent.fire_count == 0
 
 
-def test_pir_only_makes_events_at_night():
+def test_pir_day_far_motion_night_unidentified():
     m = make_manager()
     m._on_pir("FAR", None)
-    assert db.count_events() == 0                   # daytime: ignored
+    assert db.list_events()[0]["label"] == config.MOTION_FAR      # daytime: far motion alert
     m.night_override = True
     m._on_pir("BOTH", "approaching")
     ev = db.list_events()[0]
@@ -299,3 +299,88 @@ def test_motion_while_armed_restarts_timer():
     m._on_pir("NEAR", None, "NEAR")                 # more motion
     assert m._armed_until > time.monotonic() + 9
     assert m.armed_reason == reason                 # keeps the reason it was armed for
+
+
+# ---------- far / close motion alerts ----------
+def test_far_and_close_motion_alerts_no_deterrent():
+    m = gated_manager()
+    q = bus.subscribe()
+    try:
+        m._on_pir("FAR", None, "FAR")
+        far = db.list_events()[0]
+        assert far["label"] == "Far motion" and far["alerted"] == 1 and far["zone"] == "FAR"
+        m._on_pir("BOTH", "approaching", "NEAR")
+        close = db.list_events()[0]
+        assert close["label"] == "Close motion" and close["direction"] == "approaching"
+        assert m.deterrent.fire_count == 0                         # buzzer off for motion by default
+        events = [msg for msg in iter_queue(q) if msg["type"] == "event"]
+        assert [e["notify"] for e in events] == [True, True] and [e["alert"] for e in events] == [False, False]
+    finally:
+        bus.unsubscribe(q)
+
+
+def test_close_motion_deterrent_setting():
+    m = gated_manager(motion_deterrent_close=True)
+    m._on_pir("NEAR", None, "NEAR")
+    assert m.deterrent.fire_count == 1
+    m._on_pir("FAR", None, "FAR")                                   # far never sounds the buzzer
+    assert m.deterrent.fire_count == 1
+    m.deterrent.stop()
+
+
+def test_motion_toggles_off_but_gate_still_arms():
+    m = gated_manager(motion_alert_far=False, motion_alert_close=False)
+    m._on_pir("FAR", None, "FAR")
+    m._on_pir("BOTH", "approaching", "NEAR")
+    assert db.count_events() == 0
+    assert m.ml_active()
+
+
+def test_motion_cooldown_per_type():
+    m = gated_manager()
+    m._on_pir("FAR", None, "FAR")
+    m._on_pir("FAR", None, "FAR")
+    assert db.count_events() == 1
+    m._on_pir("NEAR", None, "NEAR")
+    assert db.count_events() == 2
+
+
+def test_motion_notifies_push_not_speciesnet():
+    m = gated_manager()
+    got = []
+    m.add_notifier(lambda ev, notify: got.append((ev["label"], notify)))
+    m._on_pir("FAR", None, "FAR")
+    for _ in range(50):
+        if got:
+            break
+        time.sleep(0.02)
+    assert got == [("Far motion", True)]
+
+
+def iter_queue(q):
+    out = []
+    while not q.empty():
+        out.append(q.get_nowait())
+    return out
+
+
+def test_live_pir_and_ml_messages():
+    m = gated_manager()
+    q = bus.subscribe()
+    try:
+        m.pirs.active["FAR"] = True
+        m._on_pir("FAR", None, "FAR")
+        m.pirs.active["NEAR"] = True
+        m._on_pir("BOTH", "approaching", "NEAR")
+        m.pirs.active = {"FAR": False, "NEAR": False}
+        m._on_pir_clear("FAR")
+        m._armed_until = time.monotonic() - 1
+        assert not m.ml_active()
+        msgs = iter_queue(q)
+        pirs = [x for x in msgs if x["type"] == "pir"]
+        mls = [x for x in msgs if x["type"] == "ml"]
+        assert pirs[0]["pir"] == {"FAR": True, "NEAR": False} and pirs[-1]["pir"] == {"FAR": False, "NEAR": False}
+        assert [x["ml_active"] for x in mls] == [True, False]
+        assert mls[0]["armed_reason"] == "approach FAR -> NEAR" and mls[0]["ml_frames"] == 0
+    finally:
+        bus.unsubscribe(q)

@@ -71,7 +71,9 @@ ANIMAL_CLASSES = {
 }
 PERSON_CLASSES = {"Person", "Man", "Woman", "Boy", "Girl"}
 WANTED_CLASSES = ANIMAL_CLASSES | PERSON_CLASSES
-MOTION_LABEL = "Motion (unidentified)"
+MOTION_LABEL = "Motion (unidentified)"   # night PIR (camera blind)
+MOTION_FAR = "Far motion"                 # day: FAR sensor only (~7 m)
+MOTION_CLOSE = "Close motion"             # day: NEAR or BOTH (~3 m)
 
 
 def normalize_label(label: str) -> str:
@@ -99,6 +101,9 @@ DEFAULT_SETTINGS = {
     "ml_active_s": 10,           # keep detecting this long after the last PIR motion
     "speciesnet_enabled": True,  # refine camera events with SpeciesNet (if .venv-speciesnet exists)
     "alert_on_motion": True,     # night PIR "Motion (unidentified)" events fire the deterrent
+    "motion_alert_far": True,    # day: FAR-only motion -> event + push
+    "motion_alert_close": True,  # day: NEAR/BOTH motion -> event + push
+    "motion_deterrent_close": False,  # day: close motion also runs the buzzer + light
 }
 
 _lock = threading.Lock()

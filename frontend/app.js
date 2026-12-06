@@ -62,6 +62,35 @@ function route() {
   if (m) openEvent(Number(m[1]));
 }
 
+// ---------- live: AI-running badge + PIR lights ----------
+const ml = { active: false, since: 0, reason: null, mode: null, night: false, frames: null };
+
+function setMl(s) {
+  const wasActive = ml.active;
+  ml.active = !!s.ml_active; ml.reason = s.armed_reason; ml.mode = s.ml_mode; ml.night = !!s.night;
+  ml.frames = s.ml_frames;
+  if (ml.active && (!wasActive || s.ml_since != null)) ml.since = Date.now() - (s.ml_since || 0) * 1000;
+  renderMl();
+}
+
+function renderMl() {
+  const b = $("#ml-badge");
+  b.classList.toggle("on", ml.active);
+  b.classList.toggle("night", ml.night);
+  if (ml.night) b.textContent = "🌙 Night: AI off, PIR alerts only";
+  else if (ml.active && ml.mode === "always") b.textContent = "🧠 AI detecting (always on)";
+  else if (ml.active) {
+    const secs = Math.max(0, Math.round((Date.now() - ml.since) / 1000));
+    const why = (ml.reason || "motion").replace("->", "→");
+    b.textContent = `🧠 AI detecting · ${why} · ${secs}s`;
+  } else b.textContent = ml.mode === "any" ? "AI idle · waiting for motion" : "AI idle · waiting for FAR → NEAR";
+}
+setInterval(() => { if (ml.active) renderMl(); }, 1000);
+
+function setPir(p) {
+  for (const n of ["FAR", "NEAR"]) $(`#pir-${n}`).classList.toggle("on", !!p[n]);
+}
+
 // ---------- live ----------
 function setStream(on) {
   const img = $("#stream");
@@ -79,7 +108,7 @@ async function refreshStatus() {
     const items = [
       ["Light", s.lux == null ? "?" : `${s.lux} lux`],
       ["Mode", s.night ? "Night" : "Day"],
-      ["Detection", s.night ? "off (night)" : s.ml_active ? (s.ml_mode === "always" ? "always on" : "ON") : "waiting for motion"],
+      ["AI frames", s.ml_frames == null ? "-" : s.ml_frames],
       ["FPS", s.ml_active ? s.fps : 0],
       ["CPU", s.cpu_temp == null ? "?" : `${s.cpu_temp}°C`],
       ["Disk", `${s.disk_percent}%`],
@@ -88,7 +117,8 @@ async function refreshStatus() {
     ];
     if (s.mock) items.unshift(["", "MOCK"]);
     $("#statusbar").innerHTML = items.map(([k, v]) => `<span><b>${k}</b>${esc(v)}</span>`).join("");
-    $("#night-badge").classList.toggle("hidden", !s.night);
+    setMl(s);
+    if (s.pir) setPir(s.pir);
     $("#rec-badge").classList.toggle("hidden", !s.recording);
     $("#dets").textContent = s.detections.length
       ? "Seeing: " + s.detections.map((d) => `${d.label} ${pct(d.conf)}`).join(", ") : "";
@@ -121,7 +151,7 @@ function card(ev, isNew = false) {
       ${ev.clip_url ? '<span class="play">▶ clip</span>' : ""}</div>
     <div class="info">
       <div class="label"><span>${esc(ev.display_label)}</span>
-        ${ev.alerted ? '<span class="tag hot">alert</span>' : `<span class="tag">${esc(ev.source)}</span>`}</div>
+        <span class="tags">${ev.zone ? `<span class="tag">${esc(ev.zone)}</span>` : ""}${ev.alerted ? '<span class="tag hot">alert</span>' : `<span class="tag">${esc(ev.source)}</span>`}</span></div>
       <div class="meta">${esc(describe(ev))}</div>
     </div>`;
   el.onclick = () => { location.hash = `#/event/${ev.id}`; };
@@ -303,6 +333,24 @@ function showAlert(ev) {
   state.alertTimer = setTimeout(dismissAlert, 15000);
   $("#alert").dataset.id = ev.id;
 }
+function showMotionBanner(ev) {
+  const b = $("#motion-banner");
+  b.classList.toggle("close", ev.label === "Close motion");
+  $("#motion-label").textContent = ev.display_label;
+  $("#motion-meta").textContent = describe(ev);
+  const img = $("#motion-img");
+  img.classList.toggle("hidden", !ev.snapshot_url);
+  if (ev.snapshot_url) img.src = ev.snapshot_url;
+  b.dataset.id = ev.id;
+  b.classList.remove("hidden");
+  if (navigator.vibrate) navigator.vibrate(200);
+  clearTimeout(b._timer);
+  b._timer = setTimeout(() => b.classList.add("hidden"), 6000);
+}
+$("#motion-banner").onclick = () => {
+  const b = $("#motion-banner"); b.classList.add("hidden"); location.hash = `#/event/${b.dataset.id}`;
+};
+
 function dismissAlert() {
   $("#alert").classList.add("hidden");
   if (state.sirenNode) try { state.sirenNode.stop(); } catch { /* already stopped */ }
@@ -325,8 +373,11 @@ function connectLive() {
       updateGalleryFooter();
     }
     if (msg.alert) showAlert(ev);
+    else if (msg.notify) showMotionBanner(ev);
     else toast(`Detected: ${ev.display_label}`);
   });
+  es.addEventListener("ml", (m) => setMl(JSON.parse(m.data)));
+  es.addEventListener("pir", (m) => { const p = JSON.parse(m.data).pir; if (p) setPir(p); });
   es.addEventListener("update", (m) => {     // e.g. SpeciesNet refined a label
     const ev = JSON.parse(m.data).event;
     const old = document.querySelector(`.card[data-id="${ev.id}"]`);

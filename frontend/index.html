@@ -25,8 +25,12 @@
     <section id="view-live" class="view">
       <div class="stream-wrap">
         <img id="stream" alt="Live camera stream">
-        <div id="night-badge" class="badge hidden">Night: PIR only</div>
+        <div id="ml-badge" class="badge ml">Waiting for motion</div>
         <div id="rec-badge" class="badge rec hidden">● REC</div>
+        <div class="pir-lights">
+          <span id="pir-FAR" class="pir-dot">FAR</span>
+          <span id="pir-NEAR" class="pir-dot">NEAR</span>
+        </div>
       </div>
       <div id="statusbar" class="statusbar"></div>
       <div id="dets" class="dets"></div>
@@ -74,12 +78,20 @@
           <label class="check"><input type="checkbox" name="buzzer_enabled"> Buzzer</label>
           <label class="check"><input type="checkbox" name="light_enabled"> Light</label>
           <label>Duration (seconds) <input type="number" name="deterrent_seconds" min="0" max="60" step="1"></label>
-          <label class="check"><input type="checkbox" name="alert_on_motion"> Alert on night motion (PIR)</label>
           <label class="check"><input type="checkbox" name="quiet_hours_enabled"> Quiet hours (buzzer and light off)</label>
           <div class="row">
             <label>From <input type="time" name="quiet_start"></label>
             <label>To <input type="time" name="quiet_end"></label>
           </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Motion alerts</legend>
+          <label class="check"><input type="checkbox" name="motion_alert_far"> Far motion alerts (FAR sensor, ~7 m)</label>
+          <label class="check"><input type="checkbox" name="motion_alert_close"> Close motion alerts (NEAR sensor, ~3 m)</label>
+          <label class="check"><input type="checkbox" name="motion_deterrent_close"> Buzzer + light on close motion (daytime)</label>
+          <label class="check"><input type="checkbox" name="alert_on_motion"> Alert + buzzer on night motion (camera can't see)</label>
+          <p class="muted small">Motion alerts send a notification and show a banner. Each type repeats at most once per cooldown.</p>
         </fieldset>
 
         <fieldset>
@@ -151,6 +163,11 @@
       <div id="alert-meta"></div>
       <button id="alert-dismiss" class="btn">Dismiss</button>
     </div>
+  </div>
+
+  <div id="motion-banner" class="motion-banner hidden">
+    <img id="motion-img" alt="">
+    <div><strong id="motion-label"></strong><div id="motion-meta" class="small"></div></div>
   </div>
 
   <div id="sound-hint" class="sound-hint">Tap anywhere to turn on alert sound</div>

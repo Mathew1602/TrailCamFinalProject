@@ -8,6 +8,8 @@ Day:   camera frame -> YOLO -> Tracker (2 consecutive frames) -> event per label
        It stays armed ml_active_s after the last PIR motion.
 Night: YOLO is skipped (the IR-cut camera is blind); a PIR trigger makes a
        "Motion (unidentified)" event with the zone (FAR/NEAR/BOTH) and direction.
+Day PIR motion also makes "Far motion" (FAR only) / "Close motion" (NEAR or BOTH)
+       events: push + page banner, buzzer/light only if motion_deterrent_close.
 Each label has its own cooldown (settings["cooldown_s"]) so one animal = one event.
 """
 import logging
@@ -44,10 +46,14 @@ class EventManager:
         self._pir_last = {"FAR": 0.0, "NEAR": 0.0}   # monotonic time of each sensor's last trigger
         self._armed_until = 0.0
         self.armed_reason = None
+        self._armed_at = None        # monotonic time detection was armed
+        self.ml_frames = 0           # YOLO frames run since armed
+        self._was_night = None
         self._running = False
         self._thread = None
         if pirs is not None:
             pirs.on_motion = self._on_pir
+            pirs.on_clear = self._on_pir_clear
 
     # ---------- lifecycle ----------
     def start(self):
@@ -76,12 +82,17 @@ class EventManager:
                 last_seq, frame = self.camera.wait_frame(last_seq, timeout=1.0)
                 if frame is None:
                     continue
-                if self.is_night or not self.ml_active():
+                night = self.is_night
+                if night != self._was_night:
+                    self._was_night = night
+                    self._publish_ml()
+                if night or not self.ml_active():
                     self.tracker.update([], 1.0)      # reset streaks
                     self.last_dets = []
                     continue
                 threshold = config.load_settings()["confidence"]
                 dets = self.detector.detect(frame)
+                self.ml_frames += 1
                 self.last_dets = dets
                 for d in self.tracker.update(dets, threshold):
                     self.trigger(d["label"], d["conf"], "camera", frame=frame, dets=dets)
@@ -112,16 +123,45 @@ class EventManager:
             self._armed_until = now + float(config.load_settings().get("ml_active_s", 10))
             return True
         if self._armed_until:
-            log.info("Detection idle (no PIR motion)")
+            log.info("Detection idle (no PIR motion, ran %d frames)", self.ml_frames)
             self._armed_until = 0.0
             self.armed_reason = None
+            self._armed_at = None
+            self._publish_ml()
         return False
 
     def _arm(self, reason):
-        if not self._armed_until:
+        first = not self._armed_until
+        self._armed_until = time.monotonic() + float(config.load_settings().get("ml_active_s", 10))
+        if first:
             log.info("Detection armed: %s", reason)
             self.armed_reason = reason
-        self._armed_until = time.monotonic() + float(config.load_settings().get("ml_active_s", 10))
+            self._armed_at = time.monotonic()
+            self.ml_frames = 0
+            self._publish_ml()
+
+    def ml_state(self) -> dict:
+        """What the website shows: is the AI model running right now, and why."""
+        night = self.is_night
+        mode = self.ml_mode()
+        active = (not night) and (mode == "always" or bool(self._armed_until))
+        return {
+            "ml_active": active,
+            "ml_mode": mode,
+            "armed_reason": self.armed_reason if active else None,
+            "ml_since": round(time.monotonic() - self._armed_at, 1) if active and self._armed_at else None,
+            "ml_frames": self.ml_frames if active and mode != "always" else None,
+            "night": night,
+        }
+
+    def _publish_ml(self):
+        bus.publish({"type": "ml", **self.ml_state()})
+
+    def _publish_pir(self, name=None, zone=None):
+        bus.publish({"type": "pir", "pir": self._pir_active(), "name": name, "zone": zone})
+
+    def _on_pir_clear(self, name=None):
+        self._publish_pir(name)
 
     def _on_pir(self, zone, direction, name=None):
         """PIR callback (gpiozero thread). name = the sensor that just fired (FAR/NEAR)."""
@@ -131,16 +171,27 @@ class EventManager:
         if name:
             self._pir_last[name] = now
         settings = config.load_settings()
+        self._publish_pir(name, zone)
 
         if self.is_night:   # the camera is blind: the PIR event is the detection
             self.trigger(config.MOTION_LABEL, None, "pir", zone=zone, direction=direction)
             return
 
+        self._gate(name, zone, now, far_before, settings)       # arm YOLO first (fast)
+        # Daytime motion alerts: FAR only = far motion; NEAR or BOTH = close motion
+        close = zone in ("NEAR", "BOTH")
+        if close and settings.get("motion_alert_close", True):
+            self.trigger(config.MOTION_CLOSE, None, "pir", zone=zone, direction=direction)
+        elif zone == "FAR" and settings.get("motion_alert_far", True):
+            self.trigger(config.MOTION_FAR, None, "pir", zone=zone, direction=direction)
+
+    def _gate(self, name, zone, now, far_before, settings):
         mode = settings.get("ml_trigger", "approach")
-        if self._armed_until and mode != "always":
-            self._arm(f"motion {name or zone}")          # any motion while armed restarts the timer
+        if mode == "always":
             return
-        if mode == "any":
+        if self._armed_until:
+            self._arm(f"motion {name or zone}")          # any motion while armed restarts the timer
+        elif mode == "any":
             self._arm(f"PIR {name or zone}")
         elif mode == "approach" and name == "NEAR":
             window = float(settings.get("approach_window_s", 5))
@@ -186,23 +237,29 @@ class EventManager:
         except Exception:  # noqa: BLE001
             log.exception("Clip recording failed")
 
-        if label == config.MOTION_LABEL:
-            wanted = settings.get("alert_on_motion", True)
+        # siren  = buzzer + light + full-screen flash/siren on open pages
+        # notify = push notification + on-page banner (+ "alert" tag in the gallery)
+        if label == config.MOTION_LABEL:                        # night PIR
+            siren = notify = settings.get("alert_on_motion", True)
+        elif label == config.MOTION_CLOSE:
+            siren, notify = settings.get("motion_deterrent_close", False), True
+        elif label == config.MOTION_FAR:
+            siren, notify = False, True
         else:
-            wanted = label in settings["alert_species"]
+            siren = notify = label in settings["alert_species"]
         quiet = in_quiet_hours(settings)
-        if wanted and not quiet:
+        if siren and not quiet:
             self.deterrent.fire()
 
         event_id = db.add_event(ts=ts, label=label, conf=conf, source=source, zone=zone,
                                 direction=direction, snapshot=snapshot, clip=clip,
-                                alerted=int(wanted))
+                                alerted=int(notify))
         event = db.get_event(event_id)
-        log.info("Event #%d %s conf=%s source=%s zone=%s alert=%s quiet=%s",
-                 event_id, label, conf, source, zone, wanted, quiet)
-        bus.publish({"type": "event", "event": event, "alert": wanted})
+        log.info("Event #%d %s conf=%s source=%s zone=%s siren=%s notify=%s quiet=%s",
+                 event_id, label, conf, source, zone, siren, notify, quiet)
+        bus.publish({"type": "event", "event": event, "alert": siren, "notify": notify})
         for fn in self.notifiers:
-            threading.Thread(target=self._notify, args=(fn, event, wanted), daemon=True).start()
+            threading.Thread(target=self._notify, args=(fn, event, notify), daemon=True).start()
         return event
 
     def _save_full(self, name):
@@ -233,7 +290,5 @@ class EventManager:
             "infer_ms": round(getattr(self.detector, "last_ms", 0.0), 1),
             "detections": self.last_dets,
             "deterrent_active": self.deterrent.active,
-            "ml_mode": self.ml_mode(),
-            "ml_active": (not self.is_night) and (self.ml_mode() == "always" or bool(self._armed_until)),
-            "armed_reason": self.armed_reason,
+            **self.ml_state(),
         }

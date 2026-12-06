@@ -94,7 +94,9 @@ def event_payload(event: dict, refined=False) -> dict:
     if refined:
         parts.append(f"(was {event['label']})")
     return {
-        "title": f"{'Update: ' if refined else '⚠ '}{label} {'identified' if refined else 'detected'}",
+        "title": (f"Update: {label} identified" if refined else
+                  label if event.get("source") == "pir" and label != config.MOTION_LABEL else
+                  f"⚠ {label} detected"),
         "body": " · ".join(parts),
         "url": f"/#/event/{event['id']}",
         "image": f"/media/snapshots/{event['snapshot']}" if event.get("snapshot") else None,
