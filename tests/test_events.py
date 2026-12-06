@@ -192,3 +192,110 @@ def test_retention_disk_full_deletes_oldest(monkeypatch):
     monkeypatch.setattr(db, "oldest_events", lambda n=20: db.list_events(limit=200)[-1:])
     retention.run_once()
     assert db.count_events() == 1 and db.get_event(ids[0]) is not None
+
+
+# ---------- PIR-gated detection ----------
+class StatePirs(FakePirs):
+    def __init__(self):
+        self.active = {"FAR": False, "NEAR": False}
+
+    def state(self):
+        return dict(self.active)
+
+
+def gated_manager(**settings):
+    config.save_settings({"ml_active_s": 10, "approach_window_s": 5, **settings})
+    return EventManager(FakeCamera(), FakeDetector(), StatePirs(), Deterrent())
+
+
+def test_approach_far_then_near_arms():
+    m = gated_manager()
+    assert m.ml_mode() == "approach" and not m.ml_active()
+    m._on_pir("FAR", None, "FAR")
+    assert not m.ml_active()                        # FAR alone: still idle
+    m._on_pir("BOTH", "approaching", "NEAR")
+    assert m.ml_active() and "FAR -> NEAR" in m.armed_reason
+
+
+def test_approach_near_only_or_too_late_does_not_arm(monkeypatch):
+    m = gated_manager()
+    m._on_pir("NEAR", None, "NEAR")                 # NEAR without FAR
+    assert not m.ml_active()
+    m._on_pir("FAR", None, "FAR")
+    m._pir_last["FAR"] -= 6                         # FAR was 6 s ago, window is 5 s
+    m._on_pir("NEAR", None, "NEAR")
+    assert not m.ml_active()
+
+
+def test_approach_far_still_high_counts():
+    m = gated_manager()
+    m._pir_last["FAR"] = time.monotonic() - 20      # FAR started long ago...
+    m.pirs.active["FAR"] = True                     # ...but is still detecting motion
+    m._on_pir("BOTH", None, "NEAR")
+    assert m.ml_active()
+
+
+def test_armed_times_out_and_extends_while_motion():
+    m = gated_manager(ml_trigger="any")
+    m._on_pir("NEAR", None, "NEAR")
+    assert m.ml_active()
+    m._armed_until = time.monotonic() - 1           # time is up...
+    m.pirs.active["NEAR"] = True                    # ...but something is still moving
+    assert m.ml_active()
+    m._armed_until = time.monotonic() - 1
+    m.pirs.active["NEAR"] = False
+    assert not m.ml_active() and m.armed_reason is None
+
+
+def test_always_mode_and_no_pirs_fallback():
+    m = gated_manager(ml_trigger="always")
+    assert m.ml_active()
+    config.save_settings({"ml_trigger": "approach"})
+    m2 = EventManager(FakeCamera(), FakeDetector(), None, Deterrent())
+    assert m2.ml_mode() == "always" and m2.ml_active()
+
+
+def test_loop_skips_yolo_until_armed():
+    calls = []
+
+    class CountingDetector(FakeDetector):
+        def detect(self, frame):
+            calls.append(1)
+            return []
+
+    class FrameCamera(FakeCamera):
+        def wait_frame(self, last_seq=-1, timeout=1.0):
+            time.sleep(0.02)
+            return last_seq + 1, self.latest_frame()
+
+    config.save_settings({"ml_trigger": "approach"})
+    m = EventManager(FrameCamera(), CountingDetector(), StatePirs(), Deterrent())
+    m.start()
+    try:
+        time.sleep(0.3)
+        assert calls == []                          # idle: YOLO never ran
+        m._on_pir("FAR", None, "FAR")
+        m._on_pir("BOTH", "approaching", "NEAR")
+        time.sleep(0.3)
+        assert len(calls) > 3                       # armed: YOLO runs on frames
+    finally:
+        m.stop()
+
+
+def test_night_pir_still_makes_events_in_approach_mode():
+    m = gated_manager()
+    m.night_override = True
+    m._on_pir("FAR", None, "FAR")
+    assert db.list_events()[0]["label"] == config.MOTION_LABEL
+    m.deterrent.stop()
+
+
+def test_motion_while_armed_restarts_timer():
+    m = gated_manager()
+    m._on_pir("FAR", None, "FAR")
+    m._on_pir("BOTH", "approaching", "NEAR")
+    reason = m.armed_reason
+    m._armed_until = time.monotonic() + 1           # nearly expired
+    m._on_pir("NEAR", None, "NEAR")                 # more motion
+    assert m._armed_until > time.monotonic() + 9
+    assert m.armed_reason == reason                 # keeps the reason it was armed for

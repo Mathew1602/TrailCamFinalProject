@@ -1,6 +1,11 @@
 """Event orchestrator: detections / PIR -> event -> snapshot + clip -> DB -> deterrent -> alerts.
 
 Day:   camera frame -> YOLO -> Tracker (2 consecutive frames) -> event per label.
+       YOLO only runs while the PIRs have "armed" it (settings["ml_trigger"]):
+         approach = FAR fired, then NEAR within approach_window_s (default)
+         any      = any PIR motion
+         always   = YOLO on every frame (also the fallback when the PIRs are missing)
+       It stays armed ml_active_s after the last PIR motion.
 Night: YOLO is skipped (the IR-cut camera is blind); a PIR trigger makes a
        "Motion (unidentified)" event with the zone (FAR/NEAR/BOTH) and direction.
 Each label has its own cooldown (settings["cooldown_s"]) so one animal = one event.
@@ -36,6 +41,9 @@ class EventManager:
         self.last_dets = []
         self._last = {}              # label -> monotonic time of its last event
         self._lock = threading.Lock()
+        self._pir_last = {"FAR": 0.0, "NEAR": 0.0}   # monotonic time of each sensor's last trigger
+        self._armed_until = 0.0
+        self.armed_reason = None
         self._running = False
         self._thread = None
         if pirs is not None:
@@ -68,7 +76,7 @@ class EventManager:
                 last_seq, frame = self.camera.wait_frame(last_seq, timeout=1.0)
                 if frame is None:
                     continue
-                if self.is_night:
+                if self.is_night or not self.ml_active():
                     self.tracker.update([], 1.0)      # reset streaks
                     self.last_dets = []
                     continue
@@ -81,10 +89,64 @@ class EventManager:
                 log.exception("Detection loop error")
                 time.sleep(0.5)
 
-    def _on_pir(self, zone, direction):
-        if not self.is_night:
-            return              # daytime: the camera decides, PIR alone is too noisy
-        self.trigger(config.MOTION_LABEL, None, "pir", zone=zone, direction=direction)
+    def _pir_active(self) -> dict:
+        try:
+            return self.pirs.state() if self.pirs is not None else {}
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def ml_mode(self) -> str:
+        mode = config.load_settings().get("ml_trigger", "approach")
+        return "always" if self.pirs is None else mode     # no PIRs: never blind the camera
+
+    def ml_active(self) -> bool:
+        """Should YOLO run on this frame?"""
+        mode = self.ml_mode()
+        if mode == "always":
+            return True
+        now = time.monotonic()
+        if now < self._armed_until:
+            return True
+        if self._armed_until and any(self._pir_active().values()):
+            # still something moving in front of the PIRs: stay armed
+            self._armed_until = now + float(config.load_settings().get("ml_active_s", 10))
+            return True
+        if self._armed_until:
+            log.info("Detection idle (no PIR motion)")
+            self._armed_until = 0.0
+            self.armed_reason = None
+        return False
+
+    def _arm(self, reason):
+        if not self._armed_until:
+            log.info("Detection armed: %s", reason)
+            self.armed_reason = reason
+        self._armed_until = time.monotonic() + float(config.load_settings().get("ml_active_s", 10))
+
+    def _on_pir(self, zone, direction, name=None):
+        """PIR callback (gpiozero thread). name = the sensor that just fired (FAR/NEAR)."""
+        name = name or (zone if zone in ("FAR", "NEAR") else None)
+        now = time.monotonic()
+        far_before = self._pir_last["FAR"]
+        if name:
+            self._pir_last[name] = now
+        settings = config.load_settings()
+
+        if self.is_night:   # the camera is blind: the PIR event is the detection
+            self.trigger(config.MOTION_LABEL, None, "pir", zone=zone, direction=direction)
+            return
+
+        mode = settings.get("ml_trigger", "approach")
+        if self._armed_until and mode != "always":
+            self._arm(f"motion {name or zone}")          # any motion while armed restarts the timer
+            return
+        if mode == "any":
+            self._arm(f"PIR {name or zone}")
+        elif mode == "approach" and name == "NEAR":
+            window = float(settings.get("approach_window_s", 5))
+            far_now = self._pir_active().get("FAR", False)
+            if far_now or (far_before and now - far_before <= window):
+                self._arm("approach FAR -> NEAR")
 
     # ---------- events ----------
     def trigger(self, label, conf=None, source="camera", zone=None, direction=None,
@@ -171,4 +233,7 @@ class EventManager:
             "infer_ms": round(getattr(self.detector, "last_ms", 0.0), 1),
             "detections": self.last_dets,
             "deterrent_active": self.deterrent.active,
+            "ml_mode": self.ml_mode(),
+            "ml_active": (not self.is_night) and (self.ml_mode() == "always" or bool(self._armed_until)),
+            "armed_reason": self.armed_reason,
         }

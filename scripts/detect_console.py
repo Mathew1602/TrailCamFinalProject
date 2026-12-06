@@ -33,7 +33,7 @@ def main():
     pirs = None
     try:
         from backend.app.sensors import PirPair
-        pirs = PirPair(on_motion=lambda z, d: print(f"  PIR motion: zone={z} direction={d}"))
+        pirs = PirPair(on_motion=lambda z, d, n=None: print(f"  PIR motion: {n} zone={z} direction={d}"))
     except Exception as exc:  # noqa: BLE001
         print(f"PIRs unavailable: {exc}")
 

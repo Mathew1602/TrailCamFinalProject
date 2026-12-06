@@ -15,7 +15,8 @@ log = logging.getLogger(__name__)
 
 class PirPair:
     def __init__(self, on_motion=None):
-        """on_motion(zone, direction) is called from gpiozero's thread on every trigger."""
+        """on_motion(zone, direction, name) is called from gpiozero's thread on every trigger
+        (name = the sensor that fired: FAR or NEAR)."""
         from gpiozero import MotionSensor
 
         self.on_motion = on_motion
@@ -36,7 +37,7 @@ class PirPair:
         zone = self.zone() or name
         log.info("PIR %s (zone %s, direction %s)", name, zone, direction)
         if self.on_motion:
-            self.on_motion(zone, direction)
+            self.on_motion(zone, direction, name)
 
     def zone(self):
         far = self.sensors["FAR"].motion_detected

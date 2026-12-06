@@ -94,6 +94,9 @@ DEFAULT_SETTINGS = {
     "disk_max_percent": 80,
     "night_lux": 5.0,
     "push_enabled": True,
+    "ml_trigger": "approach",    # when YOLO runs: approach (FAR then NEAR) / any (any PIR) / always
+    "approach_window_s": 5,      # NEAR must fire within this many seconds of FAR
+    "ml_active_s": 10,           # keep detecting this long after the last PIR motion
     "speciesnet_enabled": True,  # refine camera events with SpeciesNet (if .venv-speciesnet exists)
     "alert_on_motion": True,     # night PIR "Motion (unidentified)" events fire the deterrent
 }

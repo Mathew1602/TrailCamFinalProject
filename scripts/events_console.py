@@ -5,6 +5,7 @@ Run:  python scripts/events_console.py [--seconds 30] [--inject Dog] [--night] [
   --inject LABEL  create one event for LABEL after the pre-roll fills (no animal needed)
   --night         force night mode (YOLO off, PIR makes "Motion (unidentified)" events)
   --pir ZONE      simulate one PIR trigger in ZONE (FAR/NEAR/BOTH); with --night it makes an event
+  --approach      simulate FAR then NEAR, which arms YOLO (settings["ml_trigger"] = "approach")
 Real animals and real PIR triggers also create events while it runs.
 """
 import argparse
@@ -27,6 +28,8 @@ def main():
     ap.add_argument("--inject")
     ap.add_argument("--night", action="store_true")
     ap.add_argument("--pir", choices=["FAR", "NEAR", "BOTH"])
+    ap.add_argument("--approach", action="store_true",
+                    help="simulate FAR then NEAR (arms YOLO in the default 'approach' mode)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
     config.ensure_dirs()
@@ -52,7 +55,13 @@ def main():
     if args.inject:
         manager.trigger(args.inject, 0.99, "camera", force=True)
     if args.pir:
-        manager._on_pir(args.pir, None)
+        manager._on_pir(args.pir, None, args.pir if args.pir != "BOTH" else None)
+    if args.approach:
+        print(f"Detection before: active={manager.ml_active()} mode={manager.ml_mode()}")
+        manager._on_pir("FAR", None, "FAR")
+        time.sleep(1)
+        manager._on_pir("BOTH", "approaching", "NEAR")
+        print(f"Detection after FAR -> NEAR: active={manager.ml_active()} ({manager.armed_reason})")
 
     try:
         time.sleep(max(0, args.seconds - (time.time() - started)))

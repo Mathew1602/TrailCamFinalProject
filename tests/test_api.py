@@ -89,3 +89,11 @@ def test_push_subscribe_validation():
         ok = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "p", "auth": "a"}}
         assert c.post("/api/push/subscribe", json=ok).json()["count"] == 1
         assert c.post("/api/push/unsubscribe", json=ok).status_code == 200
+
+
+def test_ml_trigger_setting_validation():
+    with client() as c:
+        assert c.put("/api/settings", json={"ml_trigger": "any"}).json()["settings"]["ml_trigger"] == "any"
+        assert c.put("/api/settings", json={"ml_trigger": "sometimes"}).status_code == 422
+        s = c.get("/api/status").json()
+        assert s["ml_mode"] == "always"          # mock mode has no PIRs -> never blind

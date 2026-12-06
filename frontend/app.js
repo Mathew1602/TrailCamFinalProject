@@ -79,7 +79,8 @@ async function refreshStatus() {
     const items = [
       ["Light", s.lux == null ? "?" : `${s.lux} lux`],
       ["Mode", s.night ? "Night" : "Day"],
-      ["FPS", s.fps],
+      ["Detection", s.night ? "off (night)" : s.ml_active ? (s.ml_mode === "always" ? "always on" : "ON") : "waiting for motion"],
+      ["FPS", s.ml_active ? s.fps : 0],
       ["CPU", s.cpu_temp == null ? "?" : `${s.cpu_temp}°C`],
       ["Disk", `${s.disk_percent}%`],
       ["PIR", s.pir ? `${s.pir.FAR ? "FAR●" : "FAR○"} ${s.pir.NEAR ? "NEAR●" : "NEAR○"}` : "n/a"],
@@ -243,6 +244,7 @@ form.onsubmit = async (e) => {
     if (!el.name) continue;
     if (el.type === "checkbox") body[el.name] = el.checked;
     else if (el.type === "number" || el.type === "range") body[el.name] = Number(el.value);
+    else if (el.tagName === "SELECT") body[el.name] = el.value;
     else body[el.name] = el.value;
   }
   try {

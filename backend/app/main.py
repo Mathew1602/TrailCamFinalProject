@@ -139,6 +139,10 @@ def _coerce(key, value):
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
             raise ValueError(f"{key} must be a list of names")
         return value
+    if key == "ml_trigger":
+        if value not in ("approach", "any", "always"):
+            raise ValueError("ml_trigger must be approach, any or always")
+        return value
     if key in ("quiet_start", "quiet_end"):
         h, m = str(value).split(":")
         if not (0 <= int(h) < 24 and 0 <= int(m) < 60):
