@@ -361,33 +361,60 @@ function siren(seconds) {
 }
 
 // in-website alerts on/off, per device (localStorage), no Save needed
-const pageAlertsOn = () => localStorage.getItem("pageAlerts") !== "off";
-$("#page-alerts").checked = pageAlertsOn();
-if (!pageAlertsOn()) $("#sound-hint").classList.add("hidden");
-$("#page-alerts").onchange = (e) => {
-  localStorage.setItem("pageAlerts", e.target.checked ? "on" : "off");
-  if (!e.target.checked) { dismissAlert(); $("#motion-banner").classList.add("hidden"); $("#sound-hint").classList.add("hidden"); }
-  toast(e.target.checked ? "Website alerts on for this device" : "Website alerts off for this device");
+// website alerts on this device: flash / siren / banner, each on or off (localStorage, no Save needed)
+const PAGE_ALERT_NAMES = { flash: "Flash", siren: "Siren sound", banner: "Banner" };
+const pageAlertBoxes = document.querySelectorAll(".page-alert");
+const pageAlert = (key) => (localStorage.getItem(`pageAlert.${key}`)
+  ?? (localStorage.getItem("pageAlerts") === "off" ? "off" : "on")) !== "off";   // old single switch
+function applyPageAlerts() {
+  pageAlertBoxes.forEach((c) => { c.checked = pageAlert(c.dataset.key); });
+  if (!pageAlert("siren")) { $("#sound-hint").classList.add("hidden"); stopSiren(); }
+  if (!pageAlert("flash")) $("#alert").classList.add("hidden");
+  if (!pageAlert("banner")) $("#motion-banner").classList.add("hidden");
+  $("#btn-page-alerts-all").disabled = [...pageAlertBoxes].every((c) => c.checked);
+}
+pageAlertBoxes.forEach((c) => {
+  c.onchange = () => {
+    localStorage.setItem(`pageAlert.${c.dataset.key}`, c.checked ? "on" : "off");
+    applyPageAlerts();
+    toast(`${PAGE_ALERT_NAMES[c.dataset.key]} ${c.checked ? "on" : "off"} for this device`);
+  };
+});
+$("#btn-page-alerts-all").onclick = () => {
+  pageAlertBoxes.forEach((c) => localStorage.setItem(`pageAlert.${c.dataset.key}`, "on"));
+  applyPageAlerts();
+  toast("All website alerts on for this device");
 };
+function stopSiren() {
+  if (state.sirenNode) try { state.sirenNode.stop(); } catch { /* already stopped */ }
+  state.sirenNode = null;
+}
 
 function showAlert(ev) {
+  if (pageAlert("siren")) {
+    const seconds = Math.max(3, (state.settings && state.settings.deterrent_seconds) || 5);
+    stopSiren();
+    state.sirenNode = siren(seconds);
+  }
+  if (!pageAlert("flash")) {                // no flash: fall back to the banner (if that's on)
+    if (pageAlert("banner")) showMotionBanner(ev, true);
+    else if (navigator.vibrate && pageAlert("siren")) navigator.vibrate([300, 150, 300]);
+    return;
+  }
   $("#alert-label").textContent = ev.display_label;
   $("#alert-meta").textContent = describe(ev);
   const img = $("#alert-img");
   img.classList.toggle("hidden", !ev.snapshot_url);
   if (ev.snapshot_url) img.src = ev.snapshot_url;
   $("#alert").classList.remove("hidden");
-  const seconds = Math.max(3, (state.settings && state.settings.deterrent_seconds) || 5);
-  if (state.sirenNode) try { state.sirenNode.stop(); } catch { /* already stopped */ }
-  state.sirenNode = siren(seconds);
   if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
   clearTimeout(state.alertTimer);
   state.alertTimer = setTimeout(dismissAlert, 15000);
   $("#alert").dataset.id = ev.id;
 }
-function showMotionBanner(ev) {
+function showMotionBanner(ev, urgent = false) {
   const b = $("#motion-banner");
-  b.classList.toggle("close", ev.label === "Close motion");
+  b.classList.toggle("close", urgent || ev.label === "Close motion");
   $("#motion-label").textContent = ev.display_label;
   $("#motion-meta").textContent = describe(ev);
   const img = $("#motion-img");
@@ -405,8 +432,7 @@ $("#motion-banner").onclick = () => {
 
 function dismissAlert() {
   $("#alert").classList.add("hidden");
-  if (state.sirenNode) try { state.sirenNode.stop(); } catch { /* already stopped */ }
-  state.sirenNode = null;
+  stopSiren();
 }
 $("#alert-dismiss").onclick = (e) => { e.stopPropagation(); dismissAlert(); };
 $("#alert").onclick = () => { const id = $("#alert").dataset.id; dismissAlert(); location.hash = `#/event/${id}`; };
@@ -424,8 +450,8 @@ function connectLive() {
       state.total += 1; state.offset += 1;
       updateGalleryFooter();
     }
-    if (!pageAlertsOn()) return;          // website alerts switched off on this device
-    if (msg.alert) showAlert(ev);
+    if (msg.alert) showAlert(ev);           // flash / siren / banner, per this device's switches
+    else if (!pageAlert("banner")) return;
     else if (msg.notify) showMotionBanner(ev);
     else toast(`Detected: ${ev.display_label}`);
   });
@@ -510,3 +536,4 @@ route();
 connectLive();
 refreshStatus();
 setInterval(refreshStatus, 3000);
+applyPageAlerts();

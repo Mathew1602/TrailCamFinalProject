@@ -77,8 +77,12 @@
             <button type="button" id="btn-push-test" class="btn">Send test notification</button>
           </div>
           <label class="check"><input type="checkbox" name="push_enabled"> Send phone notifications for alerts</label>
-          <label class="check"><input type="checkbox" id="page-alerts"> Show alerts in the website on this device (flash, siren, banner)</label>
-          <p class="muted">Applies straight away to this browser only. When off, new detections still appear in the gallery.</p>
+          <p class="muted">Website alerts on this device:</p>
+          <label class="check"><input type="checkbox" class="page-alert" data-key="flash"> Flash (full-screen red alert)</label>
+          <label class="check"><input type="checkbox" class="page-alert" data-key="siren"> Siren sound</label>
+          <label class="check"><input type="checkbox" class="page-alert" data-key="banner"> Banner (motion alerts and pop-ups)</label>
+          <div class="row"><button type="button" id="btn-page-alerts-all" class="btn small">Select all</button></div>
+          <p class="muted">These apply straight away, to this browser only. New detections always appear in the gallery.</p>
         </fieldset>
 
         <fieldset>
