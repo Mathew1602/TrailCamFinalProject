@@ -31,6 +31,8 @@ sudo systemctl stop trailcam           # free the camera/GPIO to run the scripts
 journalctl -u trailcam -f              # logs
 ```
 
+Runs at https://group2.local:8443
+
 ## Run by hand / test
 ```
 cd ~/Documents/FinalProject && source .venv/bin/activate
