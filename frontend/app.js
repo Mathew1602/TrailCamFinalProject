@@ -360,6 +360,16 @@ function siren(seconds) {
   return o;
 }
 
+// in-website alerts on/off, per device (localStorage), no Save needed
+const pageAlertsOn = () => localStorage.getItem("pageAlerts") !== "off";
+$("#page-alerts").checked = pageAlertsOn();
+if (!pageAlertsOn()) $("#sound-hint").classList.add("hidden");
+$("#page-alerts").onchange = (e) => {
+  localStorage.setItem("pageAlerts", e.target.checked ? "on" : "off");
+  if (!e.target.checked) { dismissAlert(); $("#motion-banner").classList.add("hidden"); $("#sound-hint").classList.add("hidden"); }
+  toast(e.target.checked ? "Website alerts on for this device" : "Website alerts off for this device");
+};
+
 function showAlert(ev) {
   $("#alert-label").textContent = ev.display_label;
   $("#alert-meta").textContent = describe(ev);
@@ -414,6 +424,7 @@ function connectLive() {
       state.total += 1; state.offset += 1;
       updateGalleryFooter();
     }
+    if (!pageAlertsOn()) return;          // website alerts switched off on this device
     if (msg.alert) showAlert(ev);
     else if (msg.notify) showMotionBanner(ev);
     else toast(`Detected: ${ev.display_label}`);
