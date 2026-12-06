@@ -83,6 +83,7 @@ def normalize_label(label: str) -> str:
 
 DEFAULT_SETTINGS = {
     "tracking_enabled": True,    # False = paused: no detection, motion alerts, events or deterrent
+    "camera_rotate_180": True,   # camera is mounted upside down: flip the image (stream, AI, photos, clips)
     "alert_species": ["Bear", "Brown bear", "Polar bear", "Deer", "Fox", "Raccoon", "Skunk",
                       "Porcupine", "Lynx", "Dog", "Snake", "Person"],
     "confidence": 0.5,
@@ -138,6 +139,14 @@ def save_settings(changes: dict) -> dict:
         SETTINGS_PATH.write_text(json.dumps(current, indent=2))
         _settings = current
     return dict(current)
+
+
+def camera_transform():
+    """libcamera Transform for the camera: 180° (hflip + vflip) when camera_rotate_180 is on."""
+    from libcamera import Transform
+
+    rotate = load_settings().get("camera_rotate_180", True)
+    return Transform(hflip=1, vflip=1) if rotate else Transform()
 
 
 def ensure_dirs():

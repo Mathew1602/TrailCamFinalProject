@@ -45,8 +45,11 @@ def test_camera():
     DATA.mkdir(exist_ok=True)
     out = DATA / "hw_test.jpg"
     try:
+        from libcamera import Transform
         cam = Picamera2()
-        cam.configure(cam.create_still_configuration(main={"size": (1920, 1080)}))
+        # same 180° flip as the app (backend/app/config.py: camera_rotate_180), camera mounted upside down
+        cam.configure(cam.create_still_configuration(main={"size": (1920, 1080)},
+                                                     transform=Transform(hflip=1, vflip=1)))
         cam.start()
         time.sleep(2)
         meta = cam.capture_metadata()

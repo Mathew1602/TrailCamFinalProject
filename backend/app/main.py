@@ -9,6 +9,7 @@ import logging
 import mimetypes
 import queue
 import shutil
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -61,6 +62,17 @@ def _start_hardware():
             S.pirs = PirPair()
         except Exception:  # noqa: BLE001
             log.exception("PIR sensors unavailable")
+
+
+_camera_restart_lock = threading.Lock()
+
+
+def _restart_camera():
+    with _camera_restart_lock:
+        try:
+            S.camera.restart()
+        except Exception:  # noqa: BLE001
+            log.exception("Camera restart failed")
 
 
 def _register_notifiers():
@@ -245,7 +257,10 @@ def put_settings(changes: dict = Body(...)):
                 clean[key] = _coerce(key, value)
     except (TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
+    before = config.load_settings()
     settings = config.save_settings(clean)
+    if settings.get("camera_rotate_180") != before.get("camera_rotate_180"):
+        threading.Thread(target=_restart_camera, name="camera-restart", daemon=True).start()
     bus.publish({"type": "settings"})
     return {"settings": settings}
 

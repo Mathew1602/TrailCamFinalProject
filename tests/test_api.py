@@ -142,3 +142,18 @@ def test_delete_all_detections():
         assert r["deleted"] == 2
         assert c.get("/api/events").json()["total"] == 0
         assert list(config.SNAPSHOTS.iterdir()) == []
+
+
+def test_rotate_setting_restarts_camera(monkeypatch):
+    from backend.app import main
+    with client() as c:
+        calls = []
+        monkeypatch.setattr(main.S.camera, "restart", lambda: calls.append(1))
+        assert c.get("/api/settings").json()["settings"]["camera_rotate_180"] is True
+        c.put("/api/settings", json={"camera_rotate_180": True})       # unchanged: no restart
+        c.put("/api/settings", json={"camera_rotate_180": False})      # changed: restart
+        for _ in range(50):
+            if calls:
+                break
+            time.sleep(0.02)
+        assert calls == [1]

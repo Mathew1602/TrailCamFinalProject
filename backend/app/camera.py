@@ -72,6 +72,7 @@ class Camera:
             log.warning("Tuning file %s not loaded: %s", config.TUNING_FILE, exc)
         self.cam = Picamera2(tuning=tuning) if tuning else Picamera2()
         cfg = self.cam.create_video_configuration(
+            transform=config.camera_transform(),         # 180° when mounted upside down
             main={"size": config.MAIN_SIZE, "format": "YUV420"},
             lores={"size": config.LORES_SIZE, "format": "RGB888"},   # RGB888 = BGR byte order, what cv2/YOLO want
             controls={"FrameRate": config.FRAMERATE},
@@ -84,7 +85,14 @@ class Camera:
         self._running = True
         self._thread = threading.Thread(target=self._grab_loop, name="camera", daemon=True)
         self._thread.start()
-        log.info("Camera started: main %s, lores %s @ %d fps", config.MAIN_SIZE, config.LORES_SIZE, config.FRAMERATE)
+        log.info("Camera started: main %s, lores %s @ %d fps, rotate 180=%s", config.MAIN_SIZE, config.LORES_SIZE,
+                 config.FRAMERATE, config.load_settings().get("camera_rotate_180", True))
+
+    def restart(self):
+        """Stop and start again (e.g. to apply a new rotation). Readers keep working afterwards."""
+        log.info("Restarting camera")
+        self.stop()
+        self.start()
 
     def stop(self):
         self._running = False
