@@ -7,7 +7,7 @@
   Light     GPIO23 (pin 16)  via NPN transistor, 470R base resistor
   Camera    CSI port (IMX708)
 
-The buzzer and light pins are toggled even if nothing is wired yet; that is safe.
+The buzzer and light pins are not wired yet (Note to self)
 
 Run:  python3 scripts/hw_test.py [--pir-seconds 20]
 """

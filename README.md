@@ -2,7 +2,7 @@
 
 An animal-detecting trail camera on a Raspberry Pi 5. YOLO detection, PIR sensors, a buzzer and light deterrent, and a PWA with phone alerts.
 
-## Layout
+## Layout       
 ```
 backend/app/   FastAPI app and hardware modules
 frontend/      PWA (HTML/JS/CSS, service worker, manifest)
@@ -20,8 +20,13 @@ docs/          iPhone setup, notes
 | Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
 
 ## Deploy
-The Pi holds a bare repo at `~/trailcam.git`. Its post-receive hook checks the code out into `~/trailcam`.
+The Pi holds a bare repo at `~/trailcam.git`. On each push its post-receive hook copies **only the runtime files** (`backend/ frontend/ scripts/ deploy/ requirements.txt`) into **`~/Documents/FinalProject`**.
 ```
 git push pi main
+```
+The Python venv lives at `~/Documents/FinalProject/.venv`. Run things on the Pi with:
+```
+cd ~/Documents/FinalProject && source .venv/bin/activate
+python scripts/hw_test.py
 ```
 First-time Pi setup: `deploy/pi_bootstrap.sh` (run once from the PC, see the comments inside).

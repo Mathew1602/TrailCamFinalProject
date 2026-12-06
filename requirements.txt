@@ -1,0 +1,7 @@
+# Install into a venv created with --system-site-packages (picamera2 + gpiozero come from apt)
+fastapi
+uvicorn[standard]
+ultralytics
+ncnn
+pywebpush
+py-vapid
