@@ -16,3 +16,4 @@ certs/
 *.pem
 *.key
 settings.json
+.venv-speciesnet/
