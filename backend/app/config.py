@@ -82,6 +82,7 @@ def normalize_label(label: str) -> str:
 
 
 DEFAULT_SETTINGS = {
+    "tracking_enabled": True,    # False = paused: no detection, motion alerts, events or deterrent
     "alert_species": ["Bear", "Brown bear", "Polar bear", "Deer", "Fox", "Raccoon", "Skunk",
                       "Porcupine", "Lynx", "Dog", "Snake", "Person"],
     "confidence": 0.5,

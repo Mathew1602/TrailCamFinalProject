@@ -35,6 +35,10 @@
       <div id="statusbar" class="statusbar"></div>
       <div id="dets" class="dets"></div>
       <div class="row">
+        <button id="btn-tracking-stop" class="btn danger big">⏸ Stop tracking</button>
+        <button id="btn-tracking-start" class="btn primary big hidden">▶ Enable tracking</button>
+      </div>
+      <div class="row">
         <button id="btn-test-alert" class="btn danger">Test alert</button>
         <button id="btn-test-deterrent" class="btn">Test buzzer + light</button>
         <label class="select-label">Mode
@@ -54,7 +58,8 @@
           <select id="filter"><option value="">All detections</option></select>
         </label>
         <span id="count" class="muted"></span>
-        <button type="button" class="btn small danger btn-delete-clips">Delete all clips</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn danger btn-delete-all">🗑 Delete all</button>
       </div>
       <div id="gallery" class="gallery"></div>
       <p id="empty" class="muted center hidden">No detections yet.</p>
@@ -128,7 +133,10 @@
           <label>Max video storage (MB) <input type="number" name="clips_max_mb" min="100" max="20000" step="100"></label>
           <p id="clips-usage" class="muted small">Video clips: …</p>
           <p class="muted small">When clips go over the limit, the oldest clips are deleted first. Their photos stay in the gallery.</p>
-          <div class="row"><button type="button" class="btn danger btn-delete-clips">Delete all clips</button></div>
+          <div class="row">
+            <button type="button" class="btn danger btn-delete-clips">Delete all clips (videos only)</button>
+            <button type="button" class="btn danger btn-delete-all">Delete all detections</button>
+          </div>
         </fieldset>
 
         <div class="row sticky-save">
@@ -157,6 +165,7 @@
     <div class="row">
       <a id="viewer-download" class="btn small" download>Download clip</a>
       <button id="viewer-delete" class="btn small danger">Delete</button>
+
     </div>
   </dialog>
 

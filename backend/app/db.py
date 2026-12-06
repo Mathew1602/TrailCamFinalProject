@@ -114,6 +114,14 @@ def delete_event(event_id: int) -> dict | None:
         return dict(row) if row else None
 
 
+def delete_all_events() -> list[dict]:
+    """Delete every event row and return them (so the caller can remove their files)."""
+    with connect() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM events")]
+        c.execute("DELETE FROM events")
+        return rows
+
+
 def events_before(ts: float) -> list[dict]:
     with connect() as c:
         return [dict(r) for r in c.execute("SELECT * FROM events WHERE ts < ? ORDER BY ts", (ts,))]

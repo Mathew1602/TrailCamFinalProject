@@ -443,3 +443,37 @@ def test_delete_all_clips_keeps_events():
     r = retention.delete_all_clips()
     assert r["deleted"] == 1 and r["skipped"] == 1
     assert db.get_event(eid)["clip"] is None and db.get_event(eid)["snapshot"] == "s.jpg"
+
+
+# ---------- stop / enable tracking ----------
+def test_stop_tracking_blocks_events_and_arming():
+    m = gated_manager()
+    q = bus.subscribe()
+    try:
+        m.set_tracking(False)
+        assert config.load_settings()["tracking_enabled"] is False
+        m._on_pir("FAR", None, "FAR")
+        m._on_pir("BOTH", "approaching", "NEAR")
+        assert db.count_events() == 0
+        assert m.ml_state()["ml_active"] is False and m.ml_state()["tracking"] is False
+        assert m.trigger("Bear", 0.9) is None                       # no species events either
+        assert m.trigger("Bear", 0.9, force=True) is not None       # Test alert still works
+        msgs = iter_queue(q)
+        assert any(x["type"] == "pir" for x in msgs)                # PIR lights still live
+        assert any(x["type"] == "ml" and x["tracking"] is False for x in msgs)
+        m.set_tracking(True)
+        m._on_pir("FAR", None, "FAR")
+        assert db.list_events()[0]["label"] == "Far motion"
+    finally:
+        bus.unsubscribe(q)
+        m.deterrent.stop()
+
+
+def test_stop_tracking_disarms_and_stops_deterrent():
+    m = gated_manager()
+    m._on_pir("FAR", None, "FAR")
+    m._on_pir("BOTH", "approaching", "NEAR")
+    assert m.ml_active()
+    m.deterrent.fire(seconds=5)
+    m.set_tracking(False)
+    assert not m.deterrent.active and m._armed_until == 0.0

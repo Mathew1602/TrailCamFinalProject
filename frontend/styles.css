@@ -17,6 +17,7 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .center { text-align: center; }
+.spacer { flex: 1; }
 
 .top { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: #14201aee; backdrop-filter: blur(6px);
@@ -36,6 +37,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 14px; }
 .btn.primary { background: #2c5a3a; border-color: #3d7a50; }
 .btn.danger { background: #5a2723; border-color: #8a3a34; }
 .btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.big { padding: 12px 20px; font-size: 16px; font-weight: 650; }
+.badge.ml.paused { background: #5a2723dd; color: #ffd6d2; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 select, input[type=number], input[type=time], input[type=search] { font: inherit; color: var(--text);

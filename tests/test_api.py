@@ -119,3 +119,26 @@ def test_clip_settings_status_and_delete_all():
         assert "clips_mb" in st and "clips_count" in st
         r = c.delete("/api/clips").json()
         assert set(r) == {"deleted", "freed_mb", "skipped"}
+
+
+def test_tracking_endpoint():
+    with client() as c:
+        assert c.get("/api/tracking").json() == {"enabled": True}
+        assert c.post("/api/tracking", json={"enabled": False}).json() == {"enabled": False}
+        st = c.get("/api/status").json()
+        assert st["tracking"] is False and st["ml_active"] is False
+        assert c.post("/api/events/test", json={"label": "Bear"}).status_code == 200   # demo still works
+        assert c.post("/api/tracking", json={"enabled": "no"}).status_code == 422
+        assert c.post("/api/tracking", json={"enabled": True}).json() == {"enabled": True}
+
+
+def test_delete_all_detections():
+    with client() as c:
+        for label in ("Fox", "Deer"):
+            c.post("/api/events/test", json={"label": label})
+        snaps = list(config.SNAPSHOTS.iterdir())
+        assert snaps
+        r = c.delete("/api/events").json()
+        assert r["deleted"] == 2
+        assert c.get("/api/events").json()["total"] == 0
+        assert list(config.SNAPSHOTS.iterdir()) == []

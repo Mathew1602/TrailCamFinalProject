@@ -86,7 +86,7 @@ class EventManager:
                 if night != self._was_night:
                     self._was_night = night
                     self._publish_ml()
-                if night or not self.ml_active():
+                if not self.tracking or night or not self.ml_active():
                     self.tracker.update([], 1.0)      # reset streaks
                     self.last_dets = []
                     continue
@@ -105,6 +105,23 @@ class EventManager:
             return self.pirs.state() if self.pirs is not None else {}
         except Exception:  # noqa: BLE001
             return {}
+
+    @property
+    def tracking(self) -> bool:
+        return bool(config.load_settings().get("tracking_enabled", True))
+
+    def set_tracking(self, enabled: bool):
+        """Stop/enable tracking (saved in settings, so it survives a restart)."""
+        config.save_settings({"tracking_enabled": bool(enabled)})
+        if not enabled:
+            self._armed_until = 0.0
+            self.armed_reason = None
+            self._armed_at = None
+            self.tracker.update([], 1.0)
+            self.last_dets = []
+            self.deterrent.stop()
+        log.info("Tracking %s", "enabled" if enabled else "stopped")
+        self._publish_ml()
 
     def ml_mode(self) -> str:
         mode = config.load_settings().get("ml_trigger", "approach")
@@ -144,8 +161,10 @@ class EventManager:
         """What the website shows: is the AI model running right now, and why."""
         night = self.is_night
         mode = self.ml_mode()
-        active = (not night) and (mode == "always" or bool(self._armed_until))
+        tracking = self.tracking
+        active = tracking and (not night) and (mode == "always" or bool(self._armed_until))
         return {
+            "tracking": tracking,
             "ml_active": active,
             "ml_mode": mode,
             "armed_reason": self.armed_reason if active else None,
@@ -171,7 +190,9 @@ class EventManager:
         if name:
             self._pir_last[name] = now
         settings = config.load_settings()
-        self._publish_pir(name, zone)
+        self._publish_pir(name, zone)          # PIR lights keep working while paused
+        if not settings.get("tracking_enabled", True):
+            return
 
         if self.is_night:   # the camera is blind: the PIR event is the detection
             self.trigger(config.MOTION_LABEL, None, "pir", zone=zone, direction=direction)
@@ -204,6 +225,8 @@ class EventManager:
                 frame=None, dets=None, force=False):
         """Create an event unless the label is cooling down. Returns the event dict or None."""
         settings = config.load_settings()
+        if not force and not settings.get("tracking_enabled", True):
+            return None
         now = time.monotonic()
         with self._lock:
             last = self._last.get(label)

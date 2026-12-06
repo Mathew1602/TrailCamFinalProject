@@ -74,6 +74,23 @@ def delete_all_clips(recording_grace_s: float = config.CLIP_LENGTH_S + 5) -> dic
     return {"deleted": deleted, "freed_mb": round(freed / 1048576, 1), "skipped": skipped}
 
 
+def delete_all_events() -> dict:
+    """Delete every detection with its photos and clip (the gallery becomes empty)."""
+    events = db.delete_all_events()
+    files = 0
+    for event in events:
+        for column, folder in FOLDERS.items():
+            name = event.get(column)
+            if name:
+                for path in (folder / name, folder / name.replace(".jpg", ".full.jpg")):
+                    if path.exists():
+                        path.unlink(missing_ok=True)
+                        files += 1
+    log.info("Deleted all detections: %d events, %d files", len(events), files)
+    bus.publish({"type": "events_cleared"})
+    return {"deleted": len(events), "files": files}
+
+
 def _delete_files(event: dict):
     for column, folder in FOLDERS.items():
         name = event.get(column)

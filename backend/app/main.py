@@ -208,6 +208,12 @@ def delete_event(event_id: int):
     return {"deleted": event_id}
 
 
+@app.delete("/api/events")
+def delete_all_events():
+    """Delete every detection with its photos and clip."""
+    return retention.delete_all_events()
+
+
 @app.delete("/api/clips")
 def delete_all_clips():
     """Delete every video clip; detections and their photos stay."""
@@ -275,6 +281,21 @@ def set_night(body: dict = Body(...)):
         raise HTTPException(422, "mode must be auto, night or day")
     S.events.night_override = None if mode == "auto" else mode == "night"
     return {"night": S.events.is_night, "override": S.events.night_override}
+
+
+@app.get("/api/tracking")
+def get_tracking():
+    return {"enabled": S.events.tracking}
+
+
+@app.post("/api/tracking")
+def set_tracking(body: dict = Body(...)):
+    """Stop or enable tracking: {"enabled": false} pauses detection, motion alerts and events."""
+    enabled = body.get("enabled")
+    if not isinstance(enabled, bool):
+        raise HTTPException(422, "enabled must be true or false")
+    S.events.set_tracking(enabled)
+    return {"enabled": S.events.tracking}
 
 
 @app.post("/api/deterrent/test")

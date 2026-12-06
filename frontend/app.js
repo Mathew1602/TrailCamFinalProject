@@ -63,12 +63,15 @@ function route() {
 }
 
 // ---------- live: AI-running badge + PIR lights ----------
-const ml = { active: false, since: 0, reason: null, mode: null, night: false, frames: null };
+const ml = { active: false, since: 0, reason: null, mode: null, night: false, frames: null, tracking: true };
 
 function setMl(s) {
   const wasActive = ml.active;
   ml.active = !!s.ml_active; ml.reason = s.armed_reason; ml.mode = s.ml_mode; ml.night = !!s.night;
   ml.frames = s.ml_frames;
+  if (s.tracking !== undefined) ml.tracking = !!s.tracking;
+  $("#btn-tracking-stop").classList.toggle("hidden", !ml.tracking);
+  $("#btn-tracking-start").classList.toggle("hidden", ml.tracking);
   if (ml.active && (!wasActive || s.ml_since != null)) ml.since = Date.now() - (s.ml_since || 0) * 1000;
   renderMl();
 }
@@ -76,8 +79,10 @@ function setMl(s) {
 function renderMl() {
   const b = $("#ml-badge");
   b.classList.toggle("on", ml.active);
-  b.classList.toggle("night", ml.night);
-  if (ml.night) b.textContent = "🌙 Night: AI off, PIR alerts only";
+  b.classList.toggle("night", ml.night && ml.tracking);
+  b.classList.toggle("paused", !ml.tracking);
+  if (!ml.tracking) b.textContent = "⏸ Tracking stopped";
+  else if (ml.night) b.textContent = "🌙 Night: AI off, PIR alerts only";
   else if (ml.active && ml.mode === "always") b.textContent = "🧠 AI detecting (always on)";
   else if (ml.active) {
     const secs = Math.max(0, Math.round((Date.now() - ml.since) / 1000));
@@ -127,6 +132,17 @@ async function refreshStatus() {
     $("#night-mode").value = s.night_override == null ? "auto" : (s.night_override ? "night" : "day");
   } catch { /* offline */ }
 }
+
+async function setTracking(enabled) {
+  if (!enabled && !confirm("Stop tracking? No detection, motion alerts or buzzer until you enable it again.")) return;
+  try {
+    const r = await api("/api/tracking", { method: "POST", body: { enabled } });
+    toast(r.enabled ? "Tracking enabled" : "Tracking stopped");
+    refreshStatus();
+  } catch (e) { toast(e.message); }
+}
+$("#btn-tracking-stop").onclick = () => setTracking(false);
+$("#btn-tracking-start").onclick = () => setTracking(true);
 
 $("#btn-test-alert").onclick = async () => {
   try { await api("/api/events/test", { method: "POST", body: { label: "Bear" } }); }
@@ -190,10 +206,23 @@ $("#filter").onchange = (e) => { state.filter = e.target.value; loadGallery(true
 
 document.querySelectorAll(".btn-delete-clips").forEach((btn) => {
   btn.onclick = async () => {
-    if (!confirm("Delete ALL video clips? Detections and their photos are kept.")) return;
+    if (!confirm("Delete ALL video clips? The detections and their photos stay in the gallery.")) return;
     try {
       const r = await api("/api/clips", { method: "DELETE" });
+      if ($("#viewer").open) closeViewer();
       toast(`Deleted ${r.deleted} clips (${r.freed_mb} MB)` + (r.skipped ? `, ${r.skipped} still recording` : ""), 4000);
+      refreshStatus();
+    } catch (e) { toast(e.message); }
+  };
+});
+
+document.querySelectorAll(".btn-delete-all").forEach((btn) => {
+  btn.onclick = async () => {
+    if (!confirm("Delete ALL detections, photos and clips? This can't be undone.")) return;
+    try {
+      const r = await api("/api/events", { method: "DELETE" });
+      toast(`Deleted ${r.deleted} detections`, 4000);
+      loadGallery(true);
       refreshStatus();
     } catch (e) { toast(e.message); }
   };
@@ -397,6 +426,7 @@ function connectLive() {
     if (old) old.replaceWith(card(ev));
   });
   es.addEventListener("clips_cleared", () => { if (state.galleryLoaded) loadGallery(true); });
+  es.addEventListener("events_cleared", () => { if (state.galleryLoaded) loadGallery(true); });
   es.addEventListener("deleted", (m) => {
     const id = JSON.parse(m.data).id;
     const old = document.querySelector(`.card[data-id="${id}"]`);
