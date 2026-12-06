@@ -99,8 +99,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .species { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 12px;
   max-height: 320px; overflow: auto; padding-right: 4px; }
 .species label { justify-content: flex-start; font-size: 14px; }
-.sticky-save { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: var(--bg);
-  padding: 8px 0; }
+.sticky-save { padding: 4px 0 16px; }      /* normal position at the end of the form (not floating) */
 
 /* tabs */
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: #14201af2;
