@@ -49,8 +49,3 @@ pip install -r requirements-dev.txt && python -m pytest -q tests
 
 ## Data
 Everything runtime is in `data/` (git-ignored): `trailcam.db` (SQLite), `snapshots/`, `clips/`, `settings.json` and `vapid_private.pem` (the push keys; keep this file, or every phone has to subscribe again). Events are deleted after `retention_days`, and the oldest are deleted when the disk is fuller than `disk_max_percent` (checked hourly). Video clips are capped at `clips_max_mb` (1024 MB): the oldest clip files are deleted first after every new clip, and their detections and photos are kept.
-
-## Repo
-GitHub: https://github.com/Mathew1602/TrailCamFinalProject (`origin`). Work happens in `~/Documents/FinalProject` on the Pi.
-Python venv: `.venv` (created with `--system-site-packages` for picamera2/gpiozero); SpeciesNet: `.venv-speciesnet` (see docs/speciesnet.md).
-First-time Pi setup: `deploy/pi_bootstrap.sh` (see the comments inside).
