@@ -9,7 +9,8 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data"
+# TRAILCAM_DATA moves all runtime data (tests use a temporary folder)
+DATA = Path(os.environ.get("TRAILCAM_DATA") or ROOT / "data")
 SNAPSHOTS = DATA / "snapshots"
 CLIPS = DATA / "clips"
 MODELS = ROOT / "models"
