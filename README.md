@@ -19,6 +19,10 @@ docs/          iPhone setup, notes
 | Buzzer (via NPN transistor, 1 kΩ base) | 22 | 15 |
 | Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
 
+## Repo
+GitHub: https://github.com/Mathew1602/TrailCamFinalProject (`origin` on both the PC and the Pi).
+Push to both from the PC: `git push origin main` then `git push pi main`. Or update the Pi from GitHub with `git pull` on the Pi.
+
 ## Deploy
 `~/Documents/FinalProject` on the Pi is a clone of this same repo. Its config has `receive.denyCurrentBranch=updateInstead`, so a push updates the Pi's files directly.
 ```
