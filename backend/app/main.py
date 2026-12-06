@@ -322,6 +322,16 @@ def push_test():
                           "tag": "test"})
 
 
+@app.get("/rootCA.crt", include_in_schema=False)
+def root_ca():
+    """The mkcert root certificate (public), so phones can install and trust it."""
+    path = config.CERTS / "rootCA.pem"
+    if not path.exists():
+        raise HTTPException(404, "run deploy/install.sh first")
+    return Response(path.read_bytes(), media_type="application/x-x509-ca-cert",
+                    headers={"Content-Disposition": 'attachment; filename="trailcam-rootCA.crt"'})
+
+
 @app.exception_handler(ValueError)
 async def value_error(_request, exc):
     return JSONResponse({"detail": str(exc)}, status_code=422)
