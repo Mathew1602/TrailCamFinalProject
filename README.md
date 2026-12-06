@@ -20,10 +20,11 @@ docs/          iPhone setup, notes
 | Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
 
 ## Deploy
-The Pi holds a bare repo at `~/trailcam.git`. On each push its post-receive hook copies **only the runtime files** (`backend/ frontend/ scripts/ deploy/ requirements.txt`) into **`~/Documents/FinalProject`**.
+`~/Documents/FinalProject` on the Pi is a clone of this same repo. Its config has `receive.denyCurrentBranch=updateInstead`, so a push updates the Pi's files directly.
 ```
 git push pi main
 ```
+Don't edit tracked files on the Pi: a push is refused if the Pi has uncommitted changes.
 The Python venv lives at `~/Documents/FinalProject/.venv`. Run things on the Pi with:
 ```
 cd ~/Documents/FinalProject && source .venv/bin/activate
