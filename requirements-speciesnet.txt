@@ -1,0 +1,2 @@
+# Separate venv: python3 -m venv .venv-speciesnet && .venv-speciesnet/bin/pip install -r requirements-speciesnet.txt
+speciesnet

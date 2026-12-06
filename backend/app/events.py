@@ -114,6 +114,9 @@ class EventManager:
             if cv2.imwrite(str(config.SNAPSHOTS / f"{name}.jpg"), img):
                 snapshot = f"{name}.jpg"
 
+        if source == "camera":
+            self._save_full(name)
+
         clip = None
         try:
             path = self.camera.record_clip(name)
@@ -139,6 +142,19 @@ class EventManager:
         for fn in self.notifiers:
             threading.Thread(target=self._notify, args=(fn, event, wanted), daemon=True).start()
         return event
+
+    def _save_full(self, name):
+        """Clean full-resolution still (no boxes) for SpeciesNet: snapshots/<name>.full.jpg"""
+        capture = getattr(self.camera, "capture_main", None)
+        try:
+            full = capture(1.0) if capture else None
+        except Exception:  # noqa: BLE001
+            log.exception("Full-resolution capture failed")
+            full = None
+        if full is None:
+            full = self.camera.latest_frame()
+        if full is not None:
+            cv2.imwrite(str(config.SNAPSHOTS / f"{name}.full.jpg"), full, [cv2.IMWRITE_JPEG_QUALITY, 92])
 
     @staticmethod
     def _notify(fn, event, alert):

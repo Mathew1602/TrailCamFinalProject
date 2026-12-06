@@ -23,6 +23,8 @@ def _delete_files(event: dict):
         # Two quick events can share one clip: keep the file while another event uses it.
         if name and not db.file_in_use(column, name):
             (folder / name).unlink(missing_ok=True)
+            if column == "snapshot":        # clean full-res still for SpeciesNet
+                (folder / name.replace(".jpg", ".full.jpg")).unlink(missing_ok=True)
 
 
 def delete_event(event_id: int) -> dict | None:
@@ -47,7 +49,8 @@ def run_once(now: float | None = None) -> int:
     for column, folder in FOLDERS.items():
         if folder.exists():
             for f in folder.iterdir():
-                if f.is_file() and f.name not in used[column] and f.stat().st_mtime < cutoff:
+                base = f.name.replace(".full.jpg", ".jpg")
+                if f.is_file() and base not in used[column] and f.stat().st_mtime < cutoff:
                     f.unlink(missing_ok=True)
 
     limit = float(settings["disk_max_percent"])

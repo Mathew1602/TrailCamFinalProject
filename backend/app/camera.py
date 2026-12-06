@@ -55,6 +55,8 @@ class Camera:
         self._clip_lock = threading.Lock()
         self._clip_path = None      # mp4 currently being recorded
         self._clip_until = 0.0
+        self._want_main = False     # set by capture_main(): grab one full-res frame
+        self._main = None
 
     # ---------- lifecycle ----------
     def start(self):
@@ -98,11 +100,20 @@ class Camera:
         while self._running:
             try:
                 request = self.cam.capture_request()
+                main = None
                 try:
                     frame = request.make_array("lores")
                     meta = request.get_metadata()
+                    if self._want_main:
+                        main = request.make_array("main")
                 finally:
                     request.release()
+                if main is not None:
+                    bgr = cv2.cvtColor(main, cv2.COLOR_YUV2BGR_I420)
+                    with self._cond:
+                        self._main = bgr
+                        self._want_main = False
+                        self._cond.notify_all()
             except Exception as exc:  # noqa: BLE001
                 log.error("Camera capture failed: %s", exc)
                 time.sleep(0.5)
@@ -134,6 +145,16 @@ class Camera:
         with self._cond:
             self._cond.wait_for(lambda: self._seq != last_seq and self._frame is not None, timeout=timeout)
             return self._seq, (None if self._frame is None else self._frame.copy())
+
+    def capture_main(self, timeout=1.0):
+        """One full-resolution (MAIN_SIZE) BGR frame without boxes, or None on timeout."""
+        with self._cond:
+            self._main = None
+            self._want_main = True
+            self._cond.wait_for(lambda: self._main is not None, timeout=timeout)
+            frame, self._main = self._main, None
+            self._want_main = False
+            return frame
 
     def wait_jpeg(self, last_seq=-1, timeout=2.0):
         with self._cond:
@@ -205,6 +226,9 @@ class MockCamera(Camera):
             time.sleep(1 / config.FRAMERATE)
 
     def record_clip(self, name):
+        return None
+
+    def capture_main(self, timeout=1.0):
         return None
 
 

@@ -94,6 +94,7 @@ DEFAULT_SETTINGS = {
     "disk_max_percent": 80,
     "night_lux": 5.0,
     "push_enabled": True,
+    "speciesnet_enabled": True,  # refine camera events with SpeciesNet (if .venv-speciesnet exists)
     "alert_on_motion": True,     # night PIR "Motion (unidentified)" events fire the deterrent
 }
 

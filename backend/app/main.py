@@ -33,6 +33,7 @@ class State:
     pirs = None
     events = None
     cleaner = None
+    classifier = None
     started = time.time()
     stopping = False
 
@@ -63,12 +64,14 @@ def _start_hardware():
 
 
 def _register_notifiers():
-    """Hook for alert channels other than SSE (Web Push is added in push.py)."""
-    try:
-        from . import push
-    except ImportError:
-        return
+    """Alert channels other than SSE: Web Push, plus SpeciesNet refinement if installed."""
+    from . import classifier, push
+
     push.setup(S.events)
+    if classifier.available():
+        S.classifier = classifier.Classifier(on_refined=push.on_refined)
+        S.events.add_notifier(S.classifier.submit)
+        S.classifier.start()
 
 
 @asynccontextmanager
@@ -88,6 +91,8 @@ async def lifespan(app: FastAPI):
     yield
     S.stopping = True
     S.cleaner.stop()
+    if S.classifier:
+        S.classifier.stop()
     S.events.stop()
     S.camera.stop()
     if S.pirs:
@@ -242,6 +247,7 @@ def status():
         "disk_free_gb": round(disk.free / 1e9, 1),
         "events_total": db.count_events(),
         "clients": bus.subscriber_count(),
+        "speciesnet": S.classifier.status() if S.classifier else {"available": False},
         **S.events.status(),
     }
 
