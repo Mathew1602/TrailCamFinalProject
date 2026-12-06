@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14201a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TrailCam">
+  <title>Trail Camera</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="/icons/icon-192.png" alt="" width="28" height="28"> Trail Camera</div>
+    <div id="conn" class="pill" title="Live connection">offline</div>
+  </header>
+
+  <main>
+    <!-- LIVE -->
+    <section id="view-live" class="view">
+      <div class="stream-wrap">
+        <img id="stream" alt="Live camera stream">
+        <div id="night-badge" class="badge hidden">Night: PIR only</div>
+        <div id="rec-badge" class="badge rec hidden">● REC</div>
+      </div>
+      <div id="statusbar" class="statusbar"></div>
+      <div id="dets" class="dets"></div>
+      <div class="row">
+        <button id="btn-test-alert" class="btn danger">Test alert</button>
+        <button id="btn-test-deterrent" class="btn">Test buzzer + light</button>
+        <label class="select-label">Mode
+          <select id="night-mode">
+            <option value="auto">Auto (light sensor)</option>
+            <option value="day">Force day</option>
+            <option value="night">Force night</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <!-- DETECTIONS -->
+    <section id="view-detections" class="view hidden">
+      <div class="row">
+        <label class="select-label">Show
+          <select id="filter"><option value="">All detections</option></select>
+        </label>
+        <span id="count" class="muted"></span>
+      </div>
+      <div id="gallery" class="gallery"></div>
+      <p id="empty" class="muted center hidden">No detections yet.</p>
+      <div class="center"><button id="btn-more" class="btn hidden">Load more</button></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view hidden">
+      <form id="settings-form">
+        <fieldset>
+          <legend>Notifications</legend>
+          <p class="muted" id="push-status">Checking…</p>
+          <div class="row">
+            <button type="button" id="btn-push" class="btn primary">Enable notifications</button>
+            <button type="button" id="btn-push-test" class="btn">Send test notification</button>
+          </div>
+          <label class="check"><input type="checkbox" name="push_enabled"> Send phone notifications for alerts</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Deterrent</legend>
+          <label class="check"><input type="checkbox" name="buzzer_enabled"> Buzzer</label>
+          <label class="check"><input type="checkbox" name="light_enabled"> Light</label>
+          <label>Duration (seconds) <input type="number" name="deterrent_seconds" min="0" max="60" step="1"></label>
+          <label class="check"><input type="checkbox" name="alert_on_motion"> Alert on night motion (PIR)</label>
+          <label class="check"><input type="checkbox" name="quiet_hours_enabled"> Quiet hours (buzzer and light off)</label>
+          <div class="row">
+            <label>From <input type="time" name="quiet_start"></label>
+            <label>To <input type="time" name="quiet_end"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Detection</legend>
+          <label>Confidence <output id="conf-out"></output>
+            <input type="range" name="confidence" min="0.2" max="0.95" step="0.05"></label>
+          <label>Cooldown per species (seconds) <input type="number" name="cooldown_s" min="0" max="3600"></label>
+          <label>Night below (lux) <input type="number" name="night_lux" min="0" max="200" step="0.5"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Alert species</legend>
+          <div class="row">
+            <input id="species-search" type="search" placeholder="Search species">
+            <button type="button" id="btn-species-default" class="btn small">Defaults</button>
+          </div>
+          <div id="species" class="species"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Storage</legend>
+          <label>Keep detections (days) <input type="number" name="retention_days" min="0" max="365"></label>
+          <label>Delete oldest above disk use (%) <input type="number" name="disk_max_percent" min="10" max="99"></label>
+        </fieldset>
+
+        <div class="row sticky-save">
+          <button type="submit" class="btn primary">Save settings</button>
+          <span id="save-msg" class="muted"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <a href="#/live" data-tab="live">Live</a>
+    <a href="#/detections" data-tab="detections">Detections</a>
+    <a href="#/settings" data-tab="settings">Settings</a>
+  </nav>
+
+  <!-- event viewer -->
+  <dialog id="viewer">
+    <div class="viewer-head">
+      <strong id="viewer-title"></strong>
+      <button id="viewer-close" class="btn small" aria-label="Close">✕</button>
+    </div>
+    <video id="viewer-video" controls playsinline preload="metadata"></video>
+    <img id="viewer-img" alt="">
+    <p id="viewer-meta" class="muted"></p>
+    <div class="row">
+      <a id="viewer-download" class="btn small" download>Download clip</a>
+      <button id="viewer-delete" class="btn small danger">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- full-screen alert -->
+  <div id="alert" class="alert hidden" role="alertdialog">
+    <div class="alert-box">
+      <div class="alert-title">⚠ <span id="alert-label"></span></div>
+      <img id="alert-img" alt="">
+      <div id="alert-meta"></div>
+      <button id="alert-dismiss" class="btn">Dismiss</button>
+    </div>
+  </div>
+
+  <div id="sound-hint" class="sound-hint">Tap anywhere to turn on alert sound</div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

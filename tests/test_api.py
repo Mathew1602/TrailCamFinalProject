@@ -1,0 +1,91 @@
+import json
+import threading
+import time
+
+from fastapi.testclient import TestClient
+
+from backend.app import bus, config
+from backend.app.main import app
+
+
+def client():
+    return TestClient(app)
+
+
+def test_status_settings_and_frontend():
+    with client() as c:
+        s = c.get("/api/status").json()
+        assert s["mock"] is True and "disk_percent" in s and s["night"] is False
+        r = c.get("/")
+        assert r.status_code == 200 and "Trail Camera" in r.text
+        assert c.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")
+        assert c.get("/sw.js").status_code == 200
+        assert c.get("/icons/icon-192.png").headers["content-type"] == "image/png"
+        assert c.get("/api/snapshot.jpg").headers["content-type"] == "image/jpeg"
+
+
+def test_settings_round_trip_and_validation():
+    with client() as c:
+        body = c.get("/api/settings").json()
+        assert "Bear" in body["species"] and body["settings"]["confidence"] == 0.5
+        r = c.put("/api/settings", json={"confidence": "0.7", "quiet_start": "6:5", "unknown": 1,
+                                         "buzzer_enabled": False})
+        assert r.status_code == 200
+        s = r.json()["settings"]
+        assert s["confidence"] == 0.7 and s["quiet_start"] == "06:05" and s["buzzer_enabled"] is False
+        assert "unknown" not in s
+        assert config.SETTINGS_PATH.exists()
+        assert c.put("/api/settings", json={"confidence": 5}).status_code == 422
+        assert c.put("/api/settings", json={"quiet_end": "25:00"}).status_code == 422
+        assert c.put("/api/settings", json={"buzzer_enabled": "yes"}).status_code == 422
+
+
+def test_test_event_list_get_delete():
+    with client() as c:
+        ev = c.post("/api/events/test", json={"label": "Bear"}).json()
+        assert ev["label"] == "Bear" and ev["alerted"] == 1
+        assert ev["snapshot_url"].startswith("/media/snapshots/")
+        assert c.get(ev["snapshot_url"]).status_code == 200
+        listing = c.get("/api/events").json()
+        assert listing["total"] == 1 and listing["labels"] == ["Bear"]
+        assert c.get("/api/events?label=Deer").json()["total"] == 0
+        assert c.get(f"/api/events/{ev['id']}").json()["id"] == ev["id"]
+        assert c.delete(f"/api/events/{ev['id']}").status_code == 200
+        assert c.get(f"/api/events/{ev['id']}").status_code == 404
+        assert c.get(ev["snapshot_url"]).status_code == 404
+
+
+def test_media_does_not_expose_data_folder():
+    with client() as c:
+        assert c.get("/media/trailcam.db").status_code == 404
+        assert c.get("/media/snapshots/../trailcam.db").status_code == 404
+
+
+def test_night_override_and_deterrent():
+    with client() as c:
+        assert c.post("/api/night", json={"mode": "night"}).json()["night"] is True
+        assert c.get("/api/status").json()["night"] is True
+        assert c.post("/api/night", json={"mode": "auto"}).json()["override"] is None
+        assert c.post("/api/night", json={"mode": "x"}).status_code == 422
+        assert c.post("/api/deterrent/test", json={"seconds": 0.2}).json()["fired"] is True
+
+
+def test_live_sse_gets_event():
+    """The SSE generator forwards bus messages (checked through the bus directly)."""
+    with client() as c:
+        q = bus.subscribe()
+        try:
+            ev = c.post("/api/events/test", json={"label": "Fox"}).json()
+            msg = q.get(timeout=2)
+            assert msg["type"] == "event" and msg["event"]["id"] == ev["id"] and msg["alert"] is True
+            json.dumps(msg)
+        finally:
+            bus.unsubscribe(q)
+
+
+def test_push_subscribe_validation():
+    with client() as c:
+        assert c.post("/api/push/subscribe", json={"endpoint": "http://x"}).status_code == 422
+        ok = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "p", "auth": "a"}}
+        assert c.post("/api/push/subscribe", json=ok).json()["count"] == 1
+        assert c.post("/api/push/unsubscribe", json=ok).status_code == 200

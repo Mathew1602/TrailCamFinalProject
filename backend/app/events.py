@@ -106,6 +106,8 @@ class EventManager:
         snapshot = None
         if frame is None:
             frame = self.camera.latest_frame()
+        if frame is None:                       # camera just started: wait briefly for a first frame
+            _, frame = self.camera.wait_frame(-1, timeout=1.0)
         if frame is not None:
             config.SNAPSHOTS.mkdir(parents=True, exist_ok=True)
             img = draw(frame, dets) if dets else frame
