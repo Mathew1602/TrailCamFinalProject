@@ -493,11 +493,9 @@ class _RecPin:
         pass
 
 
-def test_light_stays_on_steady_then_off():
+def test_light_flashes_slowly():
     d = Deterrent()
     d.buzzer, d.light = _RecPin(), _RecPin()
-    d._pattern(0.5, True, True, light_seconds=1.0)
-    light = d.light.calls
-    assert light[0] == "on" and light[-1] == "off"
-    assert light.index("off") > 0 and "on" not in light[1:]   # never strobed back on
-    assert d.buzzer.calls.count("on") >= 2                     # buzzer still beeps
+    d._pattern(1.3, True, True, light_on=0.5, light_off=0.5)   # on, off, on, then off at the end
+    assert d.light.calls == ["on", "off", "on", "off"]
+    assert d.buzzer.calls.count("on") >= 3                     # buzzer still beeps fast

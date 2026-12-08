@@ -28,7 +28,9 @@ PIN_PIR_FAR = 17    # pin 11
 PIN_PIR_NEAR = 27   # pin 13
 PIN_BUZZER = 22     # pin 15, via NPN transistor + 680ohm base resistor
 PIN_LIGHT = 23      # pin 16, via NPN transistor + 680ohm base resistor
-LIGHT_ON_SECONDS = 2   # the bulb is incandescent: stay on steadily, then off (no strobe)
+# The bulb is incandescent (too slow to strobe), so it flashes slowly while the deterrent runs
+LIGHT_ON_SECONDS = 2
+LIGHT_OFF_SECONDS = 2
 
 # Camera
 MAIN_SIZE = (1280, 720)    # recorded clips

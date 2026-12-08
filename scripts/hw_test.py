@@ -28,10 +28,8 @@ def test_outputs():
     light = LED(23)
     print("Buzzer (GPIO22): 3 beeps...")
     buzzer.beep(on_time=0.2, off_time=0.2, n=3, background=False)
-    print("Light (GPIO23): on for 2 s...")
-    light.on()
-    time.sleep(2)
-    light.off()
+    print("Light (GPIO23): 2 slow flashes (2 s on, 2 s off)...")
+    light.blink(on_time=2, off_time=2, n=2, background=False)
     buzzer.close()
     light.close()
     results["buzzer"] = "toggled (check by ear once wired)"

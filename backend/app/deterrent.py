@@ -2,7 +2,7 @@
 
 Both are switched by NPN transistors (1k / 680R base resistors), so the code just
 drives the pins high/low. The buzzer beeps; the bulb is incandescent (too slow to
-strobe), so it stays on steadily for LIGHT_ON_SECONDS and then turns off. With nothing wired the pins toggle harmlessly.
+strobe), so it flashes slowly: LIGHT_ON_SECONDS on, LIGHT_OFF_SECONDS off. With nothing wired the pins toggle harmlessly.
 """
 import logging
 import threading
@@ -69,7 +69,7 @@ class Deterrent:
         return self._thread is not None and self._thread.is_alive()
 
     def fire(self, seconds=None, buzzer=None, light=None) -> bool:
-        """Run the beep pattern + steady light in the background. Returns False if already running."""
+        """Run the beep + slow light flash in the background. Returns False if already running."""
         s = config.load_settings()
         seconds = s["deterrent_seconds"] if seconds is None else seconds
         buzzer = s["buzzer_enabled"] if buzzer is None else buzzer
@@ -84,24 +84,23 @@ class Deterrent:
         log.info("Deterrent %.0fs (buzzer=%s light=%s)", seconds, buzzer, light)
         return True
 
-    def _pattern(self, seconds, buzzer, light, light_seconds=None):
-        light_seconds = config.LIGHT_ON_SECONDS if light_seconds is None else light_seconds
+    def _pattern(self, seconds, buzzer, light, light_on=None, light_off=None):
+        light_on = config.LIGHT_ON_SECONDS if light_on is None else light_on
+        light_off = config.LIGHT_OFF_SECONDS if light_off is None else light_off
         start = time.monotonic()
-        buzz_end = start + (seconds if buzzer else 0)
-        light_end = start + (light_seconds if light else 0)
-        end = max(buzz_end, light_end)
+        end = start + seconds
         state = True
+        lit = None
         try:
-            if light:
-                self.light.on()             # steady, not strobed: a filament bulb is too slow to flash
             while time.monotonic() < end and not self._stop.is_set():
-                now = time.monotonic()
-                if now < buzz_end:
+                if buzzer:
                     self.buzzer.on() if state else self.buzzer.off()
-                else:
-                    self.buzzer.off()
-                if now >= light_end:
-                    self.light.off()
+                if light:
+                    # slow flash: on for light_on, off for light_off, repeat
+                    want = (time.monotonic() - start) % (light_on + light_off) < light_on
+                    if want != lit:
+                        self.light.on() if want else self.light.off()
+                        lit = want
                 state = not state
                 self._stop.wait(0.2)        # 2.5 Hz beep
         finally:
