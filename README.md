@@ -20,7 +20,7 @@ docs/          iphone-setup.md, speciesnet.md
 | PIR FAR | 17 | 11 |
 | PIR NEAR | 27 | 13 |
 | Buzzer (via NPN transistor, 1 kΩ base) | 22 | 15 |
-| Light / bulb (via NPN transistor, 470 Ω base) | 23 | 16 |
+| Light / bulb (via NPN transistor, 680 Ω base) | 23 | 16 |
 
 
 ## Service

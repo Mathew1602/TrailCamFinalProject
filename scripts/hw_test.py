@@ -4,7 +4,7 @@
   PIR FAR   GPIO17 (pin 11)
   PIR NEAR  GPIO27 (pin 13)
   Buzzer    GPIO22 (pin 15)  via NPN transistor, 1k base resistor
-  Light     GPIO23 (pin 16)  via NPN transistor, 470R base resistor
+  Light     GPIO23 (pin 16)  via NPN transistor, 680R base resistor
   Camera    CSI port (IMX708)
 
 The buzzer and light pins are not wired yet (Note to self)
@@ -28,8 +28,10 @@ def test_outputs():
     light = LED(23)
     print("Buzzer (GPIO22): 3 beeps...")
     buzzer.beep(on_time=0.2, off_time=0.2, n=3, background=False)
-    print("Light (GPIO23): 3 blinks...")
-    light.blink(on_time=0.3, off_time=0.3, n=3, background=False)
+    print("Light (GPIO23): on for 2 s...")
+    light.on()
+    time.sleep(2)
+    light.off()
     buzzer.close()
     light.close()
     results["buzzer"] = "toggled (check by ear once wired)"

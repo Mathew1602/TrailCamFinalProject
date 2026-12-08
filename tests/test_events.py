@@ -477,3 +477,27 @@ def test_stop_tracking_disarms_and_stops_deterrent():
     m.deterrent.fire(seconds=5)
     m.set_tracking(False)
     assert not m.deterrent.active and m._armed_until == 0.0
+
+
+class _RecPin:
+    def __init__(self):
+        self.calls = []
+
+    def on(self):
+        self.calls.append("on")
+
+    def off(self):
+        self.calls.append("off")
+
+    def close(self):
+        pass
+
+
+def test_light_stays_on_steady_then_off():
+    d = Deterrent()
+    d.buzzer, d.light = _RecPin(), _RecPin()
+    d._pattern(0.5, True, True, light_seconds=1.0)
+    light = d.light.calls
+    assert light[0] == "on" and light[-1] == "off"
+    assert light.index("off") > 0 and "on" not in light[1:]   # never strobed back on
+    assert d.buzzer.calls.count("on") >= 2                     # buzzer still beeps

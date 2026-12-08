@@ -26,8 +26,9 @@ MOCK = os.environ.get("TRAILCAM_MOCK") == "1"
 # GPIO (BCM numbers). Physical pins in brackets.
 PIN_PIR_FAR = 17    # pin 11
 PIN_PIR_NEAR = 27   # pin 13
-PIN_BUZZER = 22     # pin 15, via NPN transistor + 1k base resistor
-PIN_LIGHT = 23      # pin 16, via NPN transistor + 470R base resistor
+PIN_BUZZER = 22     # pin 15, via NPN transistor + 680ohm base resistor
+PIN_LIGHT = 23      # pin 16, via NPN transistor + 680ohm base resistor
+LIGHT_ON_SECONDS = 2   # the bulb is incandescent: stay on steadily, then off (no strobe)
 
 # Camera
 MAIN_SIZE = (1280, 720)    # recorded clips
