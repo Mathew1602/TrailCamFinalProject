@@ -49,5 +49,4 @@ pip install -r requirements-dev.txt && python -m pytest -q tests
 ## API
 `GET /api/stream.mjpg` · `GET /api/snapshot.jpg` · `GET /api/events?limit&offset&label` · `DELETE /api/events` (all) · `GET/DELETE /api/events/{id}` · `POST /api/events/test` · `DELETE /api/clips` (all videos) · `GET/POST /api/tracking` · `GET/PUT /api/settings` · `GET /api/status` · `POST /api/night` · `POST /api/deterrent/test` · `GET /api/live` (SSE: event, update, deleted, clips_cleared, events_cleared, ml, pir, settings) · `GET /api/push/vapid-public-key` · `POST /api/push/subscribe|unsubscribe|test` · `/media/snapshots/…` · `/media/clips/…` · `/rootCA.crt`
 
-## Data
-Everything runtime is in `data/` (git-ignored): `trailcam.db` (SQLite), `snapshots/`, `clips/`, `settings.json` and `vapid_private.pem` (the push keys; keep this file, or every phone has to subscribe again). Events are deleted after `retention_days`, and the oldest are deleted when the disk is fuller than `disk_max_percent` (checked hourly). Video clips are capped at `clips_max_mb` (1024 MB): the oldest clip files are deleted first after every new clip, and their detections and photos are kept.
+
