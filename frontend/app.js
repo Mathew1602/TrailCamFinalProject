@@ -86,13 +86,13 @@ function renderMl() {
   b.classList.toggle("on", ml.active);
   b.classList.toggle("night", ml.night && ml.tracking);
   b.classList.toggle("paused", !ml.tracking);
-  if (!ml.tracking) b.textContent = "⏸ Tracking stopped";
-  else if (ml.night) b.textContent = "🌙 Night: AI off, PIR alerts only";
-  else if (ml.active && ml.mode === "always") b.textContent = "🧠 AI detecting (always on)";
+  if (!ml.tracking) b.textContent = "Tracking stopped";
+  else if (ml.night) b.textContent = "Night: AI off, PIR alerts only";
+  else if (ml.active && ml.mode === "always") b.textContent = "AI detecting (always on)";
   else if (ml.active) {
     const secs = Math.max(0, Math.round((Date.now() - ml.since) / 1000));
     const why = (ml.reason || "motion").replace("->", "→");
-    b.textContent = `🧠 AI detecting · ${why} · ${secs}s`;
+    b.textContent = `AI detecting · ${why} · ${secs}s`;
   } else b.textContent = ml.mode === "any" ? "AI idle · waiting for motion" : "AI idle · waiting for FAR → NEAR";
 }
 setInterval(() => { if (ml.active) renderMl(); }, 1000);
@@ -131,7 +131,7 @@ async function refreshStatus() {
       ["FPS", s.ml_active ? s.fps : 0],
       ["CPU", s.cpu_temp == null ? "?" : `${s.cpu_temp}°C`],
       ["Disk", `${s.disk_percent}%`],
-      ["PIR", s.pir ? `${s.pir.FAR ? "FAR●" : "FAR○"} ${s.pir.NEAR ? "NEAR●" : "NEAR○"}` : "n/a"],
+      ["PIR", s.pir ? `FAR ${s.pir.FAR ? "on" : "off"} NEAR ${s.pir.NEAR ? "on" : "off"}` : "n/a"],
       ["Events", s.events_total],
     ];
     if (s.mock) items.unshift(["", "MOCK"]);
@@ -165,18 +165,18 @@ function renderSn(s) {
   if (s.processing && s.current) {
     const secs = s.current.secs + Math.round((Date.now() - sn.at) / 1000);
     const more = Math.max(0, n - 1);
-    text = `🔬 SpeciesNet processing: ${esc(s.current.label)} (#${s.current.id}) · ${secs}s` +
+    text = `SpeciesNet processing: ${esc(s.current.label)} (#${s.current.id}) · ${secs}s` +
       (more ? ` · ${photos(more)} more waiting` : "") +
       (s.tracking ? " · pausing after this photo" : "");
     cls = "run";
   } else if (n && s.tracking) {
-    text = `🦊 SpeciesNet: ${photos(n)} waiting. Stop tracking to identify the species (about 30 s each).`;
+    text = `SpeciesNet: ${photos(n)} waiting. Stop tracking to identify the species (about 30 s each).`;
     cls = "wait";
   } else if (n) {
-    text = `🔬 SpeciesNet starting: ${photos(n)} to check…`;
+    text = `SpeciesNet starting: ${photos(n)} to check…`;
     cls = "run";
   } else {
-    text = "✓ SpeciesNet: all photos checked";
+    text = "SpeciesNet: all photos checked";
   }
   $("#sn-text").innerHTML = text;
   panel.className = `sn-panel ${cls}`;
@@ -226,7 +226,7 @@ function card(ev, isNew = false) {
   el.dataset.id = ev.id;
   el.innerHTML = `
     <div class="thumb">${ev.snapshot_url ? `<img loading="lazy" src="${esc(ev.snapshot_url)}" alt="">` : ""}
-      ${ev.clip_url ? '<span class="play">▶ clip</span>' : ""}</div>
+      ${ev.clip_url ? '<span class="play">clip</span>' : ""}</div>
     <div class="info">
       <div class="label"><span>${esc(ev.display_label)}</span>
         <span class="tags">${SN_TAGS[ev.species_status] || ""}${ev.zone ? `<span class="tag">${esc(ev.zone)}</span>` : ""}${ev.alerted ? '<span class="tag hot">alert</span>' : `<span class="tag">${esc(ev.source)}</span>`}</span></div>
@@ -382,7 +382,7 @@ form.onsubmit = async (e) => {
   try {
     const r = await api("/api/settings", { method: "PUT", body });
     state.settings = r.settings;
-    $("#save-msg").textContent = "Saved ✓";
+    $("#save-msg").textContent = "Saved";
     setTimeout(() => ($("#save-msg").textContent = ""), 2500);
   } catch (err) { $("#save-msg").textContent = err.message; }
 };

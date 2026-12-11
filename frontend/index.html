@@ -35,13 +35,13 @@
       <div id="statusbar" class="statusbar"></div>
       <div id="dets" class="dets"></div>
       <div class="row">
-        <button id="btn-tracking-stop" class="btn danger big">⏸ Stop tracking</button>
-        <button id="btn-tracking-start" class="btn primary big hidden">▶ Enable tracking</button>
+        <button id="btn-tracking-stop" class="btn danger big">Stop tracking</button>
+        <button id="btn-tracking-start" class="btn primary big hidden">Enable tracking</button>
       </div>
       <div id="sn-panel" class="sn-panel hidden">
         <div id="sn-text"></div>
         <div id="sn-bar" class="sn-bar hidden"><span></span></div>
-        <button id="btn-sn-run" class="btn primary hidden">⏸ Stop tracking &amp; run SpeciesNet</button>
+        <button id="btn-sn-run" class="btn primary hidden">Stop tracking &amp; run SpeciesNet</button>
       </div>
       <div class="row">
         <button id="btn-test-alert" class="btn danger">Test alert</button>
@@ -64,7 +64,7 @@
         </label>
         <span id="count" class="muted"></span>
         <span class="spacer"></span>
-        <button type="button" class="btn danger btn-delete-all">🗑 Delete all</button>
+        <button type="button" class="btn danger btn-delete-all">Delete all</button>
       </div>
       <div id="gallery" class="gallery"></div>
       <p id="empty" class="muted center hidden">No detections yet.</p>
@@ -169,7 +169,7 @@
   <dialog id="viewer">
     <div class="viewer-head">
       <strong id="viewer-title"></strong>
-      <button id="viewer-close" class="btn small" aria-label="Close">✕</button>
+      <button id="viewer-close" class="btn small" aria-label="Close">Close</button>
     </div>
     <video id="viewer-video" controls playsinline preload="metadata"></video>
     <img id="viewer-img" alt="">
@@ -184,7 +184,7 @@
   <!-- full-screen alert -->
   <div id="alert" class="alert hidden" role="alertdialog">
     <div class="alert-box">
-      <div class="alert-title">⚠ <span id="alert-label"></span></div>
+      <div class="alert-title"><span id="alert-label"></span></div>
       <img id="alert-img" alt="">
       <div id="alert-meta"></div>
       <button id="alert-dismiss" class="btn">Dismiss</button>
